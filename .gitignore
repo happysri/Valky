@@ -1,0 +1,18 @@
+# Secrets: never commit real keys
+.env
+.env.local
+.env.*.local
+*.session
+
+# Dependencies and build output
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Python scraper
+__pycache__/
+.venv/
+
+.DS_Store

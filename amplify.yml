@@ -1,0 +1,21 @@
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - npm ci
+    build:
+      commands:
+        # Amplify Hosting exposes console environment variables at build time only.
+        # Next.js server routes read them at runtime from .env.production, so copy
+        # the ones the API routes need. Set them in Amplify console > Environment variables.
+        - env | grep -e '^ANTHROPIC_API_KEY=' -e '^INGEST_API_KEY=' -e '^DATABASE_URL=' -e '^SESSION_SECRET=' -e '^ADMIN_EMAILS=' -e '^RAZORPAY_KEY_ID=' -e '^RAZORPAY_KEY_SECRET=' -e '^GEMINI_API_KEY=' -e '^GEMINI_MODEL=' >> .env.production || true
+        - npm run build
+  artifacts:
+    baseDirectory: .next
+    files:
+      - "**/*"
+  cache:
+    paths:
+      - .next/cache/**/*
+      - node_modules/**/*
