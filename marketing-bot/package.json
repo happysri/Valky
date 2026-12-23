@@ -1,0 +1,28 @@
+{
+  "name": "valky-marketing-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Procedural 2D cartoon Reels/Shorts studio for Valky (Remotion, 1080x1920, 30fps).",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "render:story": "remotion render src/index.ts ValkyCartoonStory Exports/valky-story-reel.mp4",
+    "render:reel": "remotion render src/index.ts ValkyDailyReel Exports/valky-daily-reel.mp4",
+    "still": "remotion still src/index.ts",
+    "ffmpeg": "remotion ffmpeg",
+    "ffprobe": "remotion ffprobe"
+  },
+  "dependencies": {
+    "@fontsource/inter": "5.3.2",
+    "@fontsource/plus-jakarta-sans": "5.3.1",
+    "@remotion/cli": "4.0.551",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.551"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "typescript": "5.9.3"
+  }
+}

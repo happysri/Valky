@@ -1,0 +1,476 @@
+{
+  "version": 3,
+  "generator": "fallback",
+  "model": null,
+  "warnings": [],
+  "date": "2026-12-22",
+  "postDate": "2026-12-21",
+  "dataSource": "sample",
+  "publishable": false,
+  "angle": "route_saver",
+  "angleLabel": "Route Saver",
+  "mode": "A",
+  "concept": {
+    "dilemma": "Raju is about to pay ₹135 for an auto to a walk-in when the Metro goes to the same place for ₹35.",
+    "twist": "The roommate checks the route on Valky at the signal, seconds before the auto pulls away."
+  },
+  "hook": "Interview ki ₹135 auto aa? Aagu!",
+  "cta": {
+    "headline": "Install Valky",
+    "line": "Search Valky • Link in Bio"
+  },
+  "cast": [
+    {
+      "id": "c1",
+      "name": "Raju",
+      "role": "fresher",
+      "language": "telugu",
+      "voice": "te-IN-MohanNeural",
+      "rate": "+10%",
+      "pitch": "+0Hz",
+      "traits": {
+        "gender": "male",
+        "hairStyle": "short",
+        "outfitType": "formal",
+        "outfitColor": "lavender",
+        "skinTone": "wheatish",
+        "glasses": false,
+        "prop": "resume_folder",
+        "facialHair": "none",
+        "build": "regular"
+      }
+    },
+    {
+      "id": "c2",
+      "name": "Rohit",
+      "role": "friend",
+      "language": "english",
+      "voice": "en-IN-PrabhatNeural",
+      "rate": "+8%",
+      "pitch": "+0Hz",
+      "traits": {
+        "gender": "male",
+        "hairStyle": "short",
+        "outfitType": "formal",
+        "outfitColor": "royal_blue",
+        "skinTone": "medium",
+        "glasses": true,
+        "prop": "smartphone",
+        "facialHair": "stubble",
+        "build": "regular"
+      }
+    },
+    {
+      "id": "c3",
+      "name": "Auto Anna",
+      "role": "auto_driver",
+      "language": "telugu",
+      "voice": "te-IN-MohanNeural",
+      "rate": "+4%",
+      "pitch": "-10Hz",
+      "traits": {
+        "gender": "male",
+        "hairStyle": "spiky",
+        "outfitType": "khaki",
+        "outfitColor": "khaki",
+        "skinTone": "medium",
+        "glasses": false,
+        "prop": "auto_wheel",
+        "facialHair": "moustache",
+        "build": "regular"
+      }
+    }
+  ],
+  "acts": [
+    {
+      "act": 1,
+      "title": "Hook Problem",
+      "scene": "traffic_signal",
+      "weather": "clear",
+      "timeOfDay": "morning",
+      "lines": [
+        {
+          "speaker": "c1",
+          "emotion": "panicked",
+          "dialogue": "Anna, Hitech City ki entha?",
+          "spoken": "అన్నా, Hitech City కి ఎంత?",
+          "tts": "అన్నా, Hitech City కి ఎంత?",
+          "shot": "wide",
+          "sfx": "none",
+          "callout": ""
+        },
+        {
+          "speaker": "c3",
+          "emotion": "proud",
+          "dialogue": "₹135 avthundi, traffic full undi!",
+          "spoken": "₹135 అవుతుంది, traffic full ఉంది!",
+          "tts": "₹135 అవుతుంది, traffic full ఉంది!",
+          "shot": "close",
+          "sfx": "beep",
+          "callout": "BEEP BEEP!"
+        }
+      ]
+    },
+    {
+      "act": 2,
+      "title": "Escalation",
+      "scene": "hitech_city_traffic",
+      "weather": "clear",
+      "timeOfDay": "morning",
+      "lines": [
+        {
+          "speaker": "c1",
+          "emotion": "stressed",
+          "dialogue": "Roju ₹135 ante month end ki pocket khali!",
+          "spoken": "రోజూ ₹135 అంటే month end కి pocket ఖాళీ!",
+          "tts": "రోజూ ₹135 అంటే month end కి pocket ఖాళీ!",
+          "shot": "close",
+          "sfx": "none",
+          "callout": ""
+        },
+        {
+          "speaker": "c2",
+          "emotion": "excited",
+          "dialogue": "Arey Raju, wait! Check the route on Valky first.",
+          "spoken": "Arey Raju, wait! Check the route on Valky first.",
+          "tts": "Arey Raju, wait! Check the route on Valky first.",
+          "shot": "wide",
+          "sfx": "ting",
+          "callout": "TING!"
+        }
+      ]
+    },
+    {
+      "act": 3,
+      "title": "Valky App Demo",
+      "scene": "crowded_metro_platform",
+      "weather": "clear",
+      "timeOfDay": "morning",
+      "lines": [
+        {
+          "speaker": "c2",
+          "emotion": "happy",
+          "dialogue": "See, the Metro is just ₹35. It stops near the same venue.",
+          "spoken": "See, the Metro is just ₹35. It stops near the same venue.",
+          "tts": "See, the Metro is just ₹35. It stops near the same venue.",
+          "shot": "phone",
+          "sfx": "none",
+          "callout": ""
+        },
+        {
+          "speaker": "c1",
+          "emotion": "shocked",
+          "dialogue": "Enti, ₹100 save aa? Idi mundhe cheppachu ga!",
+          "spoken": "ఏంటి, ₹100 save ఆ? ఇది ముందే చెప్పచ్చు గా!",
+          "tts": "ఏంటి, ₹100 save ఆ? ఇది ముందే చెప్పచ్చు గా!",
+          "shot": "close",
+          "sfx": "cash",
+          "callout": "SAVED ₹100!"
+        }
+      ]
+    },
+    {
+      "act": 4,
+      "title": "Happy Ending",
+      "scene": "rainy_it_park_gate",
+      "weather": "clear",
+      "timeOfDay": "morning",
+      "lines": [
+        {
+          "speaker": "c1",
+          "emotion": "proud",
+          "dialogue": "Time ki reach ayya, pocket lo dabbulu kuda safe!",
+          "spoken": "Time కి reach అయ్యా, pocket లో డబ్బులు కూడా safe!",
+          "tts": "Time కి reach అయ్యా, pocket లో డబ్బులు కూడా safe!",
+          "shot": "wide",
+          "sfx": "none",
+          "callout": ""
+        },
+        {
+          "speaker": "c2",
+          "emotion": "happy",
+          "dialogue": "Routes and fares are all on Valky. Search Valky, link in bio!",
+          "spoken": "Routes and fares are all on Valky. Search Valky, link in bio!",
+          "tts": "Routes and fares are all on Valky. Search Valky, link in bio!",
+          "shot": "close",
+          "sfx": "success",
+          "callout": ""
+        }
+      ]
+    }
+  ],
+  "overlay": {
+    "kind": "route_fares",
+    "title": "Route & Fares",
+    "rows": [
+      {
+        "label": "Metro",
+        "value": "₹35",
+        "tone": "good"
+      },
+      {
+        "label": "Bike taxi",
+        "value": "₹77",
+        "tone": "plain"
+      },
+      {
+        "label": "Auto",
+        "value": "₹135",
+        "tone": "warn"
+      }
+    ],
+    "badge": "Save ₹100",
+    "footnote": "Ameerpet → Hitech City · estimates"
+  },
+  "compare": {
+    "without": [
+      "Auto: ₹135"
+    ],
+    "with": [
+      "Metro: ₹35"
+    ]
+  },
+  "cards": [
+    {
+      "kind": "walkin",
+      "monogram": "TD",
+      "company": "Trellis Data Services",
+      "role": "Data Analyst Trainee",
+      "area": "Hitech City",
+      "time": "9:00 AM – 12:30 PM",
+      "verified": "Direct",
+      "badge": "Metro ₹35"
+    },
+    {
+      "kind": "walkin",
+      "monogram": "ZG",
+      "company": "Zenora Global Services",
+      "role": "Graduate Trainee (Tech & Support)",
+      "area": "Madhapur",
+      "time": "9:30 AM – 4:00 PM",
+      "verified": "Direct",
+      "badge": "Metro ₹35"
+    },
+    {
+      "kind": "walkin",
+      "monogram": "H",
+      "company": "Harborstack",
+      "role": "Technical Support Engineer",
+      "area": "Madhapur",
+      "time": "1:00 PM – 4:00 PM",
+      "verified": "Direct",
+      "badge": "Metro ₹35"
+    }
+  ],
+  "captions": [
+    "Route & Fares",
+    "Metro: ₹35",
+    "Bike taxi: ₹77",
+    "Auto: ₹135"
+  ],
+  "youtube": {
+    "title": "Interview ki ₹135 auto aa? Aagu! #Shorts",
+    "description": "Route Saver for freshers in Hyderabad. Search Valky • Link in Bio\n\nFares and prices are estimates. Check the drive details in the app before you travel. Never pay anyone for a walk-in.",
+    "tags": [
+      "walk in interview",
+      "freshers jobs",
+      "walk in drive",
+      "telugu jobs",
+      "tenglish",
+      "interview tips",
+      "valky",
+      "job search india",
+      "hyderabad jobs",
+      "route saver"
+    ]
+  },
+  "instagram": {
+    "caption": "Interview ki ₹135 auto aa? Aagu! Meeku kuda ilage jarigindha? Comment cheyandi. Search Valky • Link in Bio\n\nFares and prices are estimates. Check the drive details in the app before you travel. Never pay anyone for a walk-in.",
+    "hashtags": [
+      "walkininterview",
+      "freshersjobs",
+      "walkindrive",
+      "telugujobs",
+      "tenglish",
+      "interviewtips",
+      "valky",
+      "fresherjobs",
+      "btechfreshers",
+      "jobsearchindia",
+      "telugureels",
+      "careertips",
+      "hyderabadjobs",
+      "routesaver"
+    ]
+  },
+  "featuredCompanies": [
+    "Trellis Data Services",
+    "Zenora Global Services",
+    "Harborstack"
+  ],
+  "historyEntry": {
+    "date": "2026-12-21",
+    "angle": "route_saver",
+    "hook": "Interview ki ₹135 auto aa? Aagu!",
+    "companies": [
+      "Trellis Data Services",
+      "Zenora Global Services",
+      "Harborstack"
+    ],
+    "concept": "Raju is about to pay ₹135 for an auto to a walk-in when the Metro goes to the same place for ₹35.",
+    "cast": [
+      "Raju",
+      "Rohit",
+      "Auto Anna"
+    ],
+    "scenes": [
+      "traffic_signal",
+      "hitech_city_traffic",
+      "crowded_metro_platform",
+      "rainy_it_park_gate"
+    ],
+    "title": "Interview ki ₹135 auto aa? Aagu! #Shorts"
+  },
+  "stats": {
+    "date": "2026-12-22",
+    "weekday": "Tuesday",
+    "offDay": null,
+    "city": "Hyderabad",
+    "source": "sample",
+    "tomorrow": {
+      "verified": 6,
+      "total": 6,
+      "top": [
+        {
+          "company": "Trellis Data Services",
+          "role": "Data Analyst Trainee",
+          "area": "Hitech City",
+          "city": "Hyderabad",
+          "landmark": "Near Mindspace Junction",
+          "time": "9:00 AM – 12:30 PM",
+          "direct": true,
+          "salary": "₹3.2 LPA",
+          "eligibility": "B.Sc / BCA / B.Tech 2025–2026",
+          "skills": [
+            "Excel",
+            "SQL",
+            "Python",
+            "Statistics"
+          ],
+          "days": 1,
+          "dayNumber": 1,
+          "fare": {
+            "from": "Ameerpet",
+            "to": "Hitech City",
+            "km": 9.6,
+            "transit": "Metro",
+            "metro": 35,
+            "bike": 77,
+            "auto": 135,
+            "cab": 224,
+            "split3": 75,
+            "saved": 100
+          }
+        },
+        {
+          "company": "Zenora Global Services",
+          "role": "Graduate Trainee (Tech & Support)",
+          "area": "Madhapur",
+          "city": "Hyderabad",
+          "landmark": "Near Hitech City Metro",
+          "time": "9:30 AM – 4:00 PM",
+          "direct": true,
+          "salary": "₹3.2 LPA",
+          "eligibility": "Any graduate 2024–2026 · No active backlogs",
+          "skills": [
+            "Communication",
+            "SQL",
+            "Problem solving",
+            "MS Excel"
+          ],
+          "days": 3,
+          "dayNumber": 3,
+          "fare": {
+            "from": "Ameerpet",
+            "to": "Madhapur",
+            "km": 9.5,
+            "transit": "Metro",
+            "metro": 35,
+            "bike": 76,
+            "auto": 133,
+            "cab": 221,
+            "split3": 74,
+            "saved": 98
+          }
+        },
+        {
+          "company": "Harborstack",
+          "role": "Technical Support Engineer",
+          "area": "Madhapur",
+          "city": "Hyderabad",
+          "landmark": "Near Madhapur Police Station",
+          "time": "1:00 PM – 4:00 PM",
+          "direct": true,
+          "salary": "₹3.0 LPA",
+          "eligibility": "B.E / B.Tech / BCA 2024–2026 · 65% and above · No gap",
+          "skills": [
+            "Networking",
+            "Windows",
+            "Communication",
+            "Ticketing tools"
+          ],
+          "days": 1,
+          "dayNumber": 1,
+          "fare": {
+            "from": "Ameerpet",
+            "to": "Madhapur",
+            "km": 8.3,
+            "transit": "Metro",
+            "metro": 35,
+            "bike": 66,
+            "auto": 116,
+            "cab": 199,
+            "split3": 67,
+            "saved": 81
+          }
+        }
+      ]
+    },
+    "week": {
+      "verified": 6
+    },
+    "day1": [
+      {
+        "company": "Zenora Global Services",
+        "day": 3,
+        "attendees": 14,
+        "rounds": [
+          "Aptitude",
+          "JAM",
+          "HR"
+        ],
+        "questions": [
+          "Speak for one minute on: a time you solved a problem as a team",
+          "Difference between SQL DELETE, TRUNCATE and DROP",
+          "A train covers 120 km in 90 minutes. What is its speed in km/h?"
+        ]
+      }
+    ],
+    "gate": {
+      "closedReports24h": 0
+    },
+    "example": {
+      "from": "Ameerpet",
+      "to": "Hitech City",
+      "km": 10.2,
+      "transit": "Metro",
+      "metro": 45,
+      "bike": 82,
+      "auto": 143,
+      "cab": 234,
+      "split3": 78,
+      "saved": 98
+    },
+    "arrivalHub": "Secunderabad Station"
+  }
+}

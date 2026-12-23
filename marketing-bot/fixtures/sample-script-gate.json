@@ -1,0 +1,476 @@
+{
+  "version": 3,
+  "generator": "fallback",
+  "model": null,
+  "warnings": [],
+  "date": "2026-12-22",
+  "postDate": "2026-12-21",
+  "dataSource": "sample",
+  "publishable": false,
+  "angle": "gate_closure_pivot",
+  "angleLabel": "Gate Closure Pivot",
+  "mode": "B",
+  "concept": {
+    "dilemma": "After a long trip the lead reaches the IT park gate to find a 'Slots Full' board and is about to go home with the day wasted.",
+    "twist": "Three other candidates had already reported it on Valky, which also shows another verified drive a short ride away."
+  },
+  "hook": "Rendu gantalu travel, gate close!",
+  "cta": {
+    "headline": "Install Valky",
+    "line": "Search Valky • Link in Bio"
+  },
+  "cast": [
+    {
+      "id": "c1",
+      "name": "Raju",
+      "role": "fresher",
+      "language": "telugu",
+      "voice": "te-IN-MohanNeural",
+      "rate": "+10%",
+      "pitch": "+0Hz",
+      "traits": {
+        "gender": "male",
+        "hairStyle": "short",
+        "outfitType": "formal",
+        "outfitColor": "lavender",
+        "skinTone": "wheatish",
+        "glasses": false,
+        "prop": "resume_folder",
+        "facialHair": "none",
+        "build": "regular"
+      }
+    },
+    {
+      "id": "c2",
+      "name": "Rohit",
+      "role": "friend",
+      "language": "english",
+      "voice": "en-IN-PrabhatNeural",
+      "rate": "+8%",
+      "pitch": "+0Hz",
+      "traits": {
+        "gender": "male",
+        "hairStyle": "short",
+        "outfitType": "formal",
+        "outfitColor": "royal_blue",
+        "skinTone": "medium",
+        "glasses": true,
+        "prop": "smartphone",
+        "facialHair": "stubble",
+        "build": "regular"
+      }
+    },
+    {
+      "id": "c3",
+      "name": "Security Anna",
+      "role": "guard",
+      "language": "telugu",
+      "voice": "te-IN-MohanNeural",
+      "rate": "+0%",
+      "pitch": "-14Hz",
+      "traits": {
+        "gender": "male",
+        "hairStyle": "cap",
+        "outfitType": "guard",
+        "outfitColor": "charcoal",
+        "skinTone": "medium",
+        "glasses": false,
+        "prop": "clipboard",
+        "facialHair": "moustache",
+        "build": "regular"
+      }
+    }
+  ],
+  "acts": [
+    {
+      "act": 1,
+      "title": "Hook Problem",
+      "scene": "rainy_it_park_gate",
+      "weather": "rain",
+      "timeOfDay": "day",
+      "lines": [
+        {
+          "speaker": "c3",
+          "emotion": "neutral",
+          "dialogue": "Slots full! Inka evarini lopaliki pampamu.",
+          "spoken": "Slots full! ఇంక ఎవరినీ లోపలికి పంపము.",
+          "tts": "Slots full! ఇంక ఎవరినీ లోపలికి పంపము.",
+          "shot": "wide",
+          "sfx": "alert",
+          "callout": "SLOTS FULL!"
+        },
+        {
+          "speaker": "c1",
+          "emotion": "panicked",
+          "dialogue": "Anna please, rendu gantalu travel chesi vachanu!",
+          "spoken": "అన్నా please, రెండు గంటలు travel చేసి వచ్చాను!",
+          "tts": "అన్నా please, రెండు గంటలు travel చేసి వచ్చాను!",
+          "shot": "close",
+          "sfx": "none",
+          "callout": ""
+        }
+      ]
+    },
+    {
+      "act": 2,
+      "title": "Escalation",
+      "scene": "rainy_it_park_gate",
+      "weather": "rain",
+      "timeOfDay": "day",
+      "lines": [
+        {
+          "speaker": "c1",
+          "emotion": "stressed",
+          "dialogue": "Charges waste, roju antha waste...",
+          "spoken": "Charges waste, రోజంతా waste...",
+          "tts": "Charges waste, రోజంతా waste...",
+          "shot": "close",
+          "sfx": "none",
+          "callout": ""
+        },
+        {
+          "speaker": "c2",
+          "emotion": "excited",
+          "dialogue": "Don't go home yet! Open Live Gate on Valky.",
+          "spoken": "Don't go home yet! Open Live Gate on Valky.",
+          "tts": "Don't go home yet! Open Live Gate on Valky.",
+          "shot": "wide",
+          "sfx": "ting",
+          "callout": "TING!"
+        }
+      ]
+    },
+    {
+      "act": 3,
+      "title": "Valky App Demo",
+      "scene": "rainy_it_park_gate",
+      "weather": "rain",
+      "timeOfDay": "day",
+      "lines": [
+        {
+          "speaker": "c2",
+          "emotion": "happy",
+          "dialogue": "Three candidates reported it. And look, another verified drive is close by.",
+          "spoken": "Three candidates reported it. And look, another verified drive is close by.",
+          "tts": "Three candidates reported it. And look, another verified drive is close by.",
+          "shot": "phone",
+          "sfx": "none",
+          "callout": ""
+        },
+        {
+          "speaker": "c1",
+          "emotion": "relieved",
+          "dialogue": "Ante ee roju waste kaaledu annamata!",
+          "spoken": "అంటే ఈ రోజు waste కాలేదు అన్నమాట!",
+          "tts": "అంటే ఈ రోజు waste కాలేదు అన్నమాట!",
+          "shot": "close",
+          "sfx": "whoosh",
+          "callout": "PIVOT!"
+        }
+      ]
+    },
+    {
+      "act": 4,
+      "title": "Happy Ending",
+      "scene": "hr_interview_cabin",
+      "weather": "rain",
+      "timeOfDay": "day",
+      "lines": [
+        {
+          "speaker": "c1",
+          "emotion": "proud",
+          "dialogue": "Rendo drive lo token dorikindi, first round aipoyindi!",
+          "spoken": "రెండో drive లో token దొరికింది, first round అయిపోయింది!",
+          "tts": "రెండో drive లో token దొరికింది, first round అయిపోయింది!",
+          "shot": "wide",
+          "sfx": "success",
+          "callout": ""
+        },
+        {
+          "speaker": "c2",
+          "emotion": "happy",
+          "dialogue": "Gate alerts on Valky come from candidates. Search Valky, link in bio!",
+          "spoken": "Gate alerts on Valky come from candidates. Search Valky, link in bio!",
+          "tts": "Gate alerts on Valky come from candidates. Search Valky, link in bio!",
+          "shot": "close",
+          "sfx": "none",
+          "callout": ""
+        }
+      ]
+    }
+  ],
+  "overlay": {
+    "kind": "gate_alert",
+    "title": "Live Gate",
+    "rows": [
+      {
+        "label": "Candidate Alert",
+        "value": "3 reports · 45 min",
+        "tone": "warn"
+      },
+      {
+        "label": "At the gate?",
+        "value": "I'm Here — Still Open",
+        "tone": "plain"
+      },
+      {
+        "label": "Nearby pivot",
+        "value": "Graduate Trainee (Tech & Support)…",
+        "tone": "good"
+      }
+    ],
+    "badge": "Pivot under 3 km",
+    "footnote": "Reported by candidates. Valky never marks a drive cancelled."
+  },
+  "compare": {
+    "without": [
+      "Candidate Alert: 3 reports ·"
+    ],
+    "with": [
+      "Nearby pivot: Graduate"
+    ]
+  },
+  "cards": [
+    {
+      "kind": "walkin",
+      "monogram": "TD",
+      "company": "Trellis Data Services",
+      "role": "Data Analyst Trainee",
+      "area": "Hitech City",
+      "time": "9:00 AM – 12:30 PM",
+      "verified": "Direct",
+      "badge": "Metro ₹35"
+    },
+    {
+      "kind": "walkin",
+      "monogram": "ZG",
+      "company": "Zenora Global Services",
+      "role": "Graduate Trainee (Tech & Support)",
+      "area": "Madhapur",
+      "time": "9:30 AM – 4:00 PM",
+      "verified": "Direct",
+      "badge": "Metro ₹35"
+    },
+    {
+      "kind": "walkin",
+      "monogram": "H",
+      "company": "Harborstack",
+      "role": "Technical Support Engineer",
+      "area": "Madhapur",
+      "time": "1:00 PM – 4:00 PM",
+      "verified": "Direct",
+      "badge": "Metro ₹35"
+    }
+  ],
+  "captions": [
+    "Live Gate",
+    "Candidate Alert: 3 reports · 45 min",
+    "At the gate?: I'm Here — Still Open",
+    "Nearby pivot: Graduate Trainee (Tech &"
+  ],
+  "youtube": {
+    "title": "Rendu gantalu travel, gate close! #Shorts",
+    "description": "Gate Closure Pivot for freshers in Hyderabad. Search Valky • Link in Bio\n\nFares and prices are estimates. Check the drive details in the app before you travel. Never pay anyone for a walk-in.",
+    "tags": [
+      "walk in interview",
+      "freshers jobs",
+      "walk in drive",
+      "telugu jobs",
+      "tenglish",
+      "interview tips",
+      "valky",
+      "job search india",
+      "hyderabad jobs",
+      "gate closure pivot"
+    ]
+  },
+  "instagram": {
+    "caption": "Rendu gantalu travel, gate close! Meeku kuda ilage jarigindha? Comment cheyandi. Search Valky • Link in Bio\n\nFares and prices are estimates. Check the drive details in the app before you travel. Never pay anyone for a walk-in.",
+    "hashtags": [
+      "walkininterview",
+      "freshersjobs",
+      "walkindrive",
+      "telugujobs",
+      "tenglish",
+      "interviewtips",
+      "valky",
+      "fresherjobs",
+      "btechfreshers",
+      "jobsearchindia",
+      "telugureels",
+      "careertips",
+      "hyderabadjobs",
+      "gateclosurepivot"
+    ]
+  },
+  "featuredCompanies": [
+    "Trellis Data Services",
+    "Zenora Global Services",
+    "Harborstack"
+  ],
+  "historyEntry": {
+    "date": "2026-12-21",
+    "angle": "gate_closure_pivot",
+    "hook": "Rendu gantalu travel, gate close!",
+    "companies": [
+      "Trellis Data Services",
+      "Zenora Global Services",
+      "Harborstack"
+    ],
+    "concept": "After a long trip the lead reaches the IT park gate to find a 'Slots Full' board and is about to go home with the day wasted.",
+    "cast": [
+      "Raju",
+      "Rohit",
+      "Security Anna"
+    ],
+    "scenes": [
+      "rainy_it_park_gate",
+      "rainy_it_park_gate",
+      "rainy_it_park_gate",
+      "hr_interview_cabin"
+    ],
+    "title": "Rendu gantalu travel, gate close! #Shorts"
+  },
+  "stats": {
+    "date": "2026-12-22",
+    "weekday": "Tuesday",
+    "offDay": null,
+    "city": "Hyderabad",
+    "source": "sample",
+    "tomorrow": {
+      "verified": 6,
+      "total": 6,
+      "top": [
+        {
+          "company": "Trellis Data Services",
+          "role": "Data Analyst Trainee",
+          "area": "Hitech City",
+          "city": "Hyderabad",
+          "landmark": "Near Mindspace Junction",
+          "time": "9:00 AM – 12:30 PM",
+          "direct": true,
+          "salary": "₹3.2 LPA",
+          "eligibility": "B.Sc / BCA / B.Tech 2025–2026",
+          "skills": [
+            "Excel",
+            "SQL",
+            "Python",
+            "Statistics"
+          ],
+          "days": 1,
+          "dayNumber": 1,
+          "fare": {
+            "from": "Ameerpet",
+            "to": "Hitech City",
+            "km": 9.6,
+            "transit": "Metro",
+            "metro": 35,
+            "bike": 77,
+            "auto": 135,
+            "cab": 224,
+            "split3": 75,
+            "saved": 100
+          }
+        },
+        {
+          "company": "Zenora Global Services",
+          "role": "Graduate Trainee (Tech & Support)",
+          "area": "Madhapur",
+          "city": "Hyderabad",
+          "landmark": "Near Hitech City Metro",
+          "time": "9:30 AM – 4:00 PM",
+          "direct": true,
+          "salary": "₹3.2 LPA",
+          "eligibility": "Any graduate 2024–2026 · No active backlogs",
+          "skills": [
+            "Communication",
+            "SQL",
+            "Problem solving",
+            "MS Excel"
+          ],
+          "days": 3,
+          "dayNumber": 3,
+          "fare": {
+            "from": "Ameerpet",
+            "to": "Madhapur",
+            "km": 9.5,
+            "transit": "Metro",
+            "metro": 35,
+            "bike": 76,
+            "auto": 133,
+            "cab": 221,
+            "split3": 74,
+            "saved": 98
+          }
+        },
+        {
+          "company": "Harborstack",
+          "role": "Technical Support Engineer",
+          "area": "Madhapur",
+          "city": "Hyderabad",
+          "landmark": "Near Madhapur Police Station",
+          "time": "1:00 PM – 4:00 PM",
+          "direct": true,
+          "salary": "₹3.0 LPA",
+          "eligibility": "B.E / B.Tech / BCA 2024–2026 · 65% and above · No gap",
+          "skills": [
+            "Networking",
+            "Windows",
+            "Communication",
+            "Ticketing tools"
+          ],
+          "days": 1,
+          "dayNumber": 1,
+          "fare": {
+            "from": "Ameerpet",
+            "to": "Madhapur",
+            "km": 8.3,
+            "transit": "Metro",
+            "metro": 35,
+            "bike": 66,
+            "auto": 116,
+            "cab": 199,
+            "split3": 67,
+            "saved": 81
+          }
+        }
+      ]
+    },
+    "week": {
+      "verified": 6
+    },
+    "day1": [
+      {
+        "company": "Zenora Global Services",
+        "day": 3,
+        "attendees": 14,
+        "rounds": [
+          "Aptitude",
+          "JAM",
+          "HR"
+        ],
+        "questions": [
+          "Speak for one minute on: a time you solved a problem as a team",
+          "Difference between SQL DELETE, TRUNCATE and DROP",
+          "A train covers 120 km in 90 minutes. What is its speed in km/h?"
+        ]
+      }
+    ],
+    "gate": {
+      "closedReports24h": 0
+    },
+    "example": {
+      "from": "Ameerpet",
+      "to": "Hitech City",
+      "km": 10.2,
+      "transit": "Metro",
+      "metro": 45,
+      "bike": 82,
+      "auto": 143,
+      "cab": 234,
+      "split3": 78,
+      "saved": 98
+    },
+    "arrivalHub": "Secunderabad Station"
+  }
+}

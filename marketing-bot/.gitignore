@@ -1,0 +1,10 @@
+node_modules/
+# Rendered videos and per-run audio are build output, not source.
+Exports/*
+!Exports/.gitkeep
+output/
+assets/generated/
+.cache/
+__pycache__/
+.venv/
+*.pyc
