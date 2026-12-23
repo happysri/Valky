@@ -59,6 +59,13 @@ const ROLE_CARDS: Record<RoleType, Omit<Flashcard, "tag">[]> = {
     { question: "Speak for a minute about your favourite movie or city.", answer: "This is a fluency test. Use a simple structure: what it is, two reasons you like it, one memory. Avoid long pauses and fillers like “basically” and “actually”." },
     { question: "What is the difference between customer service and customer support?", answer: "Service is the overall experience and relationship. Support is solving a specific problem when something goes wrong. Good support is part of good service." },
   ],
+  core: [
+    { question: "What does GMP mean and why does it matter?", answer: "Good Manufacturing Practice: written procedures, clean areas, trained people and records for every step, so each batch is safe and the same as the last. Say “if it is not documented, it is not done”." },
+    { question: "What is the difference between QA and QC?", answer: "QC tests the product (samples, instruments, results). QA builds and checks the system that prevents defects (procedures, audits, batch record review). QC finds problems; QA prevents them." },
+    { question: "Tell me about a lab instrument or machine you have used.", answer: "Name one you have really handled (HPLC, UV spectrophotometer, lathe, multimeter). Give its purpose, the steps you followed, one safety or calibration check, and one reading you took." },
+    { question: "What would you do if you noticed a deviation on the shop floor?", answer: "Stop, make it safe, tell the supervisor at once, and record exactly what you saw. Never hide it or fix the record to match. Panels want to hear “report and document”." },
+    { question: "Are you comfortable with shifts, gowning and standing work?", answer: "Plants run in shifts and clean areas need gowning and long hours on your feet. Answer honestly and mention any lab, workshop or internship experience that shows you have done it." },
+  ],
   finance: [
     { question: "What are the golden rules of accounting?", answer: "Personal account: debit the receiver, credit the giver. Real account: debit what comes in, credit what goes out. Nominal account: debit expenses and losses, credit incomes and gains." },
     { question: "What is the difference between accounts payable and accounts receivable?", answer: "Payable is money the company owes its suppliers (a liability). Receivable is money customers owe the company (an asset)." },

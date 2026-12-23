@@ -1,6 +1,6 @@
 /* Valky service worker. Bump VERSION to invalidate every cached page and asset. */
-const VERSION = "valky-v3";
-const PAGES = ["/", "/plan", "/resume", "/updates", "/interview", "/dashboard", "/post", "/offline"];
+const VERSION = "valky-v13";
+const PAGES = ["/", "/walkins", "/plan", "/route", "/nearby", "/resume", "/prep", "/gatepass", "/refer", "/profile", "/updates", "/interview", "/post", "/analyze", "/offline"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -66,4 +66,18 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(cacheFirst(request));
   }
   // Everything else (RSC payloads, data) goes straight to the network.
+});
+
+// Tapping a reminder notification opens (or focuses) the app on the page the reminder points to.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin);
+  if (target.origin !== self.location.origin) return;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => "focus" in c);
+      if (open) return open.navigate(target.href).then((c) => (c || open).focus()).catch(() => self.clients.openWindow(target.href));
+      return self.clients.openWindow(target.href);
+    }),
+  );
 });

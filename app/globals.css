@@ -1,20 +1,37 @@
 @import "tailwindcss";
 
 @theme {
-  --color-mist: #f6f8fb;
+  /* Liquid Glass: bright mist canvas with a cobalt and cyan glow behind frosted, translucent surfaces.
+     Deep indigo-blue for actions, cyan-blue for transit, mint emerald for verified and money saved. */
+  --color-mist: #f4f7fb;
+  --color-line: #e5e7eb;
   --color-ink: #0f172a;
-  --color-royal: #1d4ed8;
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
+  --color-royal: #1e40af;
+  --color-transit: #0284c7;
+  --color-verified: #059669;
+  --font-sans: var(--font-inter), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+  --font-heading: var(--font-jakarta), "Plus Jakarta Sans", var(--font-inter), "Inter", -apple-system, "Segoe UI", sans-serif;
 }
 
-/* Liquid Glass surface: translucent, frosted, barely-there border and shadow. */
+/* The one card surface: frosted glass with a bright top edge, like light catching a lens. */
 @utility glass {
-  @apply border border-white/60 bg-white/70 shadow-[0_8px_30px_rgb(0,0,0,0.04)] backdrop-blur-xl;
+  @apply border border-white/80 bg-white/75 shadow-[0_8px_32px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-2xl;
+}
+
+/* Floating bars and sheets: the same glass, a little more opaque so text over moving content stays crisp. */
+@utility glass-bar {
+  @apply border border-white/80 bg-white/80 shadow-[0_8px_32px_rgba(15,23,42,0.1),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-2xl;
 }
 
 html {
-  background: var(--color-mist);
+  /* The ambient glow the glass surfaces sit on. */
+  background:
+    radial-gradient(34rem 26rem at 0% 0%, #dbeafe, transparent 70%),
+    radial-gradient(30rem 26rem at 100% 38%, #e0f2fe, transparent 70%),
+    radial-gradient(34rem 28rem at 10% 100%, #dbeafe, transparent 70%),
+    #f4f7fb;
+  background-attachment: fixed;
   color: var(--color-ink);
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
@@ -23,6 +40,14 @@ html {
 body {
   min-height: 100dvh;
   -webkit-font-smoothing: antialiased;
+  /* Fares, scores and times line up in columns. */
+  font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading);
 }
 
 :focus-visible {
@@ -45,5 +70,42 @@ body {
   html,
   body {
     background: #fff;
+    background-image: none;
   }
+}
+
+/* Battery saver: plain black page, and nothing that keeps the GPU busy. */
+html.saver,
+html.saver body {
+  background: #000;
+  background-image: none;
+}
+html.saver .glass,
+html.saver .glass-bar {
+  background: #fff;
+}
+html.saver * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+  transition: none !important;
+  animation: none !important;
+}
+
+/* Gentle press feedback on anything tappable. */
+button:not(:disabled):active,
+a:active,
+summary:active {
+  transform: scale(0.985);
+}
+button,
+a,
+summary {
+  transition-property: color, background-color, border-color, opacity, transform, box-shadow;
+  transition-duration: 120ms;
+}
+
+/* A grid row never grows wider than its column because of one long, unbroken line of text. */
+:where(.grid) > * {
+  min-width: 0;
 }

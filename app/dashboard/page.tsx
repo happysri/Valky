@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import { DashboardView } from "@/components/DashboardView";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "My Applications" };
-
+/** The old dashboard: its pieces now live under My Day and Profile. */
 export default function Page() {
-  return <DashboardView />;
+  redirect("/profile#progress");
 }

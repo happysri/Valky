@@ -169,8 +169,9 @@ class Drive(BaseModel):
     messageIndex: int
     companyName: str
     role: str
-    category: Literal["it", "nonit", "voice", "finance"]
+    category: Literal["it", "nonit", "voice", "finance", "core"]
     date: str
+    endDate: Optional[str] = None
     timeSlot: str
     area: str
     landmark: Optional[str] = None
@@ -187,8 +188,9 @@ Fields:
 - messageIndex: the number in the [#n] header of the post the drive came from.
 - companyName: the hiring company exactly as written. Not the channel, not a consultancy unless it is the employer.
 - role: the job title. When one post lists several roles for the same company, date and venue, join them with " / ".
-- category: "it" (software, testing, support engineering), "voice" (BPO, call centre, customer support), "finance" (accounts, banking, KYC, claims), otherwise "nonit".
+- category: "it" (software, testing, support engineering), "voice" (BPO, call centre, customer support), "finance" (accounts, banking, KYC, claims), "core" (pharma, manufacturing, production, QA/QC, mechanical, electrical, civil), otherwise "nonit".
 - date: the first interview date as YYYY-MM-DD. Resolve "today", "tomorrow" and weekday names against that post's own "posted" date, not against now.
+- endDate: the last interview date as YYYY-MM-DD, only when the post says the drive runs for 2 or 3 days in a row ("3-day mega drive", "12th to 14th"). Otherwise null.
 - timeSlot: 24-hour "HH:MM-HH:MM", or "HH:MM" when only a start time is given.
 - area: the locality people would recognise (for example "Madhapur"), not the full address.
 - landmark: a nearby landmark or the building name if the post gives one, otherwise null.
@@ -291,6 +293,13 @@ def to_ingest_item(drive: Drive, batch: list[Message], today: date) -> tuple[Opt
     }
     if end and end > start:
         item["endTime"] = end
+    if drive.endDate:
+        # Kept only when it is a real date 1 or 2 days after the first; anything else is dropped, not guessed.
+        try:
+            if 1 <= (date.fromisoformat(drive.endDate) - day).days <= 2:
+                item["endDate"] = drive.endDate
+        except ValueError:
+            pass
     if drive.landmark and drive.landmark.strip():
         item["landmark"] = drive.landmark.strip()[:200]
     if message.url:

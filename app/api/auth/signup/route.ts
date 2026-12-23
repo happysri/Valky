@@ -3,6 +3,8 @@ import { createUser } from "@/lib/server/accounts";
 import { hashPassword, sessionCookie } from "@/lib/server/auth";
 import { backendConfigured, db } from "@/lib/server/db";
 import { fail, rateLimited, readJson, sameOrigin } from "@/lib/server/http";
+import { linkReferral } from "@/lib/server/referrals";
+import { isRefCode } from "@/lib/referral";
 
 export const runtime = "nodejs";
 
@@ -12,6 +14,8 @@ const Body = z.object({
   name: z.string().trim().max(120).optional(),
   // DPDP Act 2023: an account cannot be created without explicit consent.
   consent: z.literal(true),
+  // Referral code from an invite link. Anything that is not a well-formed code is ignored.
+  ref: z.string().max(32).optional(),
 });
 
 export async function POST(request: Request) {
@@ -34,9 +38,13 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { email, password, name } = body.data;
+    const { email, password, name, ref } = body.data;
     const id = await createUser(db(), email, await hashPassword(password), name || null);
     if (!id) return fail(409, "email_taken", "An account with this email already exists. Sign in instead.");
+    if (isRefCode(ref)) {
+      // A referral problem must never cost someone their sign-up.
+      await linkReferral(db(), id, ref).catch((error) => console.error("Referral link failed", error));
+    }
     return Response.json({ ok: true }, { headers: { "Set-Cookie": sessionCookie(id) } });
   } catch (error) {
     console.error("Signup failed", error);

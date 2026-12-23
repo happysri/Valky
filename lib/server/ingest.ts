@@ -17,6 +17,8 @@ export const IngestItemSchema = z.object({
   role: text(160),
   /** Drive date, YYYY-MM-DD. */
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD").refine(isRealDate, "Not a real date"),
+  /** Last day of a multi-day drive, YYYY-MM-DD. At most two days after `date`. */
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD").refine(isRealDate, "Not a real date").optional(),
   area: text(80),
   city: text(80).default("Hyderabad"),
   landmark: text(200).optional(),
@@ -28,7 +30,7 @@ export const IngestItemSchema = z.object({
   eligibility: text(300).optional(),
   salary: text(120).optional(),
   skills: z.array(text(60)).max(20).default([]),
-  roleType: z.enum(["it", "nonit", "voice", "finance"]).optional(),
+  roleType: z.enum(["it", "nonit", "voice", "finance", "core"]).optional(),
   sourceUrl: z.string().url().max(500).optional(),
 });
 
@@ -39,6 +41,15 @@ export const IngestBodySchema = z.object({
 });
 
 export type IngestItem = z.infer<typeof IngestItemSchema>;
+
+/** A drive runs for one to three consecutive days. Returns what is wrong with endDate, or null. */
+export function endDateError(item: Pick<IngestItem, "date" | "endDate">): string | null {
+  if (!item.endDate) return null;
+  const span = Math.round((Date.parse(`${item.endDate}T00:00:00Z`) - Date.parse(`${item.date}T00:00:00Z`)) / 86400000);
+  if (span < 0) return "endDate: must not be before date";
+  if (span > 2) return "endDate: a drive can run for at most 3 days";
+  return null;
+}
 
 export type IngestResult = {
   received: number;
@@ -55,8 +66,8 @@ export const dedupeKey = (i: Pick<IngestItem, "company" | "date" | "area">) =>
 const INSERT_SQL = `
 INSERT INTO walkins
   (company, role, city, area, landmark, venue, lat, lng, drive_date, start_time, end_time,
-   eligibility, salary, skills, role_type, ingest_source, source_url, verified, source_type)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+   eligibility, salary, skills, role_type, ingest_source, source_url, verified, source_type, end_date)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
 ON CONFLICT (lower(btrim(company)), drive_date, lower(btrim(area))) DO NOTHING
 RETURNING id`;
 
@@ -76,6 +87,12 @@ export async function ingestWalkins(db: Db, source: string, rawItems: unknown[],
     const item = parsed.data;
     if (item.endTime && item.endTime <= item.startTime) {
       result.invalid.push({ index, error: "endTime: must be after startTime" });
+      continue;
+    }
+
+    const span = endDateError(item);
+    if (span) {
+      result.invalid.push({ index, error: span });
       continue;
     }
 
@@ -107,6 +124,8 @@ export async function ingestWalkins(db: Db, source: string, rawItems: unknown[],
       item.sourceUrl ?? null,
       Boolean(opts.verifiedAs),
       opts.verifiedAs ?? null,
+      // A one-day drive stores no end date.
+      item.endDate && item.endDate !== item.date ? item.endDate : null,
     ]);
     // No row returned means the unique index rejected it: already in the database.
     if (rows.length) result.inserted++;

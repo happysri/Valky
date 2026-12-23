@@ -1,3 +1,5 @@
+import { FARE_SLABS, activeCityKey } from "./city";
+
 export type Point = { lat: number; lng: number };
 
 /** Roads are longer than straight lines: Haversine distance × 1.35 approximates city road distance. */
@@ -5,7 +7,8 @@ const ROAD_FACTOR = 1.35;
 /** Conservative door-to-door city speed (bus / auto / metro mix), km/h. */
 const CITY_SPEED_KMH = 18;
 
-function haversineKm(a: Point, b: Point) {
+/** Straight-line (great-circle) distance in km. */
+export function straightKm(a: Point, b: Point) {
   const R = 6371;
   const rad = (d: number) => (d * Math.PI) / 180;
   const dLat = rad(b.lat - a.lat);
@@ -17,7 +20,7 @@ function haversineKm(a: Point, b: Point) {
 
 /** Estimated road distance in km between two points. */
 export function roadKm(a: Point, b: Point) {
-  return haversineKm(a, b) * ROAD_FACTOR;
+  return straightKm(a, b) * ROAD_FACTOR;
 }
 
 export function travelMinutes(km: number) {
@@ -39,20 +42,12 @@ export function formatMinutes(min: number) {
 /* ---------- Fares (estimates) ---------- */
 
 /**
- * Hyderabad Metro estimate: distance slabs from ₹15 to ₹60 per ride.
- * The slab boundaries are an approximation, not the operator's official fare chart.
+ * Distance slabs per city (see city.ts), e.g. Hyderabad Metro from ₹15 to ₹60 per ride.
+ * The slab boundaries are an approximation, not any operator's official fare chart.
  */
-const METRO_SLABS: [maxKm: number, fare: number][] = [
-  [2, 15],
-  [5, 25],
-  [10, 35],
-  [15, 45],
-  [20, 55],
-  [Infinity, 60],
-];
-
+/** Cheapest public transport in the active city: its Metro, or the city bus where there is no Metro. */
 export function metroFare(km: number) {
-  return METRO_SLABS.find(([max]) => km <= max)![1];
+  return FARE_SLABS[activeCityKey()].find(([max]) => km <= max)![1];
 }
 
 export const BIKE_RATE = 8;

@@ -1,208 +1,207 @@
 "use client";
 
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { LayoutRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
-import { UPDATES } from "@/lib/data";
+import { useContext, useRef, type ReactNode } from "react";
+import { CITIES, setActiveCity, type CityKey } from "@/lib/city";
 import { EMPTY_IDS, KEYS, useOnline, useStored } from "@/lib/hooks";
-import { AuthProvider, useAuth } from "./Auth";
+import { useLang, useT } from "@/lib/i18n";
+import { useCity } from "@/lib/walkins";
+import { AuthProvider } from "./Auth";
+import { DriveDrawer } from "./Drawer";
+import { GateProvider } from "./Gate";
+import { SaverToggle, useSaver } from "./Ground";
 import { Icon, Logo, type IconName } from "./icons";
-import { InstallButton } from "./InstallButton";
-import { SurvivalChat } from "./SurvivalChat";
+import { Reminders } from "./MultiDay";
+import { useReferralCapture } from "./Refer";
+import { SaverView } from "./Saver";
 
 const NAV: { href: string; label: string; icon: IconName }[] = [
-  { href: "/", label: "Walk-ins", icon: "briefcase" },
-  { href: "/plan", label: "Route Plan", icon: "route" },
-  { href: "/resume", label: "Resume & AI", icon: "file" },
-  { href: "/updates", label: "Updates", icon: "bell" },
+  { href: "/", label: "Home", icon: "home" },
+  { href: "/walkins", label: "Walk-ins", icon: "briefcase" },
+  { href: "/plan", label: "My Day", icon: "route" },
+  { href: "/profile", label: "Profile", icon: "user" },
 ];
 
-/** Extra destinations: in the sidebar on laptops, behind the profile button on phones. */
-const MORE: typeof NAV = [
-  { href: "/interview", label: "Mock Interview", icon: "chat" },
-  { href: "/dashboard", label: "My Applications", icon: "grid" },
+/** The name shown in the Back bar for each workspace. */
+const TITLES: [prefix: string, title: string][] = [
+  ["/walkins", "Walk-ins"],
+  ["/plan", "My Day"],
+  ["/profile", "Profile"],
+  ["/route", "Route & Fares"],
+  ["/nearby", "Print & Food"],
+  ["/resume", "Resume Studio"],
+  ["/prep", "Pocket Coach"],
+  ["/gatepass", "Gate Pass"],
+  ["/analyze", "Paste Drive"],
+  ["/refer", "Refer & Earn"],
+  ["/interview", "Mock Interview"],
+  ["/post", "Post a Walk-in"],
+  ["/updates", "Updates"],
+  ["/admin", "Admin Ingest"],
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <AuthProvider>
-      <Shell>{children}</Shell>
+      <GateProvider>
+        <Shell>{children}</Shell>
+      </GateProvider>
     </AuthProvider>
   );
 }
 
-const sideLink = (active: boolean) =>
-  `flex min-h-11 items-center gap-3 rounded-2xl px-3 text-sm font-medium transition ${
-    active ? "bg-royal text-white shadow-[0_6px_18px_rgb(29,78,216,0.22)]" : "text-slate-600 hover:bg-white/80"
-  }`;
+/**
+ * Holds the outgoing screen still while it animates out. Without this the App Router
+ * would already be drawing the next page inside the element that is fading away.
+ */
+function FrozenRoute({ children }: { children: ReactNode }) {
+  const frozen = useRef(useContext(LayoutRouterContext)).current;
+  return <LayoutRouterContext.Provider value={frozen}>{children}</LayoutRouterContext.Provider>;
+}
 
 function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const online = useOnline();
-  const auth = useAuth();
-  const [read] = useStored<string[]>(KEYS.read, EMPTY_IDS);
   const [saved] = useStored<string[]>(KEYS.saved, EMPTY_IDS);
-  const unread = UPDATES.filter((u) => !read.includes(u.id)).length;
+  const saver = useSaver();
+  const t = useT();
+  const [lang, setLang] = useLang();
+  // The chosen city drives area lists, fares and stations everywhere below. Set while rendering, so
+  // every screen reads the same city; the key remounts the page when the city changes.
+  const [city, setCity] = useCity();
+  setActiveCity(city);
+  useReferralCapture();
 
-  const badge = (href: string) => (href === "/updates" ? unread : href === "/plan" ? saved.length : 0);
-  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
-  const more = auth.user?.isAdmin ? [...MORE, { href: "/admin/ingest", label: "Admin Ingest", icon: "shield" as IconName }] : MORE;
+  // Battery saver replaces the whole interface with the three things that matter at the gate.
+  if (saver.active) return <SaverView saver={saver} />;
+
+  const home = pathname === "/";
+  const title = TITLES.find(([prefix]) => pathname.startsWith(prefix))?.[1] ?? "Valky";
+  // Screens opened from a Home tile belong to Home in the bottom bar.
+  const tab = NAV.slice(1).find((n) => pathname.startsWith(n.href))?.href ?? "/";
 
   return (
-    <>
-      {/* Soft colour behind the glass so the blur has something to refract. */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden print:hidden">
-        <div className="absolute -left-24 -top-32 size-[28rem] rounded-full bg-blue-300/25 blur-3xl" />
-        <div className="absolute -right-24 top-1/3 size-[24rem] rounded-full bg-sky-200/40 blur-3xl" />
-        <div className="absolute -bottom-40 left-1/3 size-[26rem] rounded-full bg-indigo-200/30 blur-3xl" />
-      </div>
+    <MotionConfig reducedMotion="user">
+      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col print:max-w-none">
+        <header className="sticky top-0 z-40 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] print:hidden">
+          <div className="glass-bar overflow-hidden rounded-[1.75rem]">
+          <AnimatePresence mode="wait" initial={false}>
+            {home ? (
+              <motion.div key="hub" className="flex h-14 items-center gap-2 px-3" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.14 }}>
+                <Logo className="size-8 shrink-0" />
+                <label className="relative min-w-0">
+                  <span className="sr-only">{t("City")}</span>
+                  <select
+                    aria-label="City"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value as CityKey)}
+                    className="min-h-10 max-w-full cursor-pointer appearance-none truncate rounded-full bg-transparent py-1 pl-1 pr-6 font-[family-name:var(--font-heading)] text-[15px] font-bold text-ink"
+                  >
+                    {CITIES.map((c) => (
+                      <option key={c.key} value={c.key}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                  <Icon name="chevron" className="pointer-events-none absolute right-1 top-1/2 size-4 -translate-y-1/2 text-slate-500" />
+                </label>
+                <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                  <div role="group" aria-label="Language" className="flex rounded-full border border-white/80 bg-slate-900/5 p-0.5 text-xs font-semibold">
+                    {(
+                      [
+                        ["en", "EN"],
+                        ["te", "తెలుగు"],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={lang === key}
+                        onClick={() => setLang(key)}
+                        className={`min-h-8 rounded-full px-2.5 ${lang === key ? "bg-white text-royal shadow-sm" : "text-slate-500"}`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <SaverToggle saver={saver} compact />
+                </div>
+              </motion.div>
+            ) : (
+              // Inside a workspace the header is only a way back and the name of where you are.
+              <motion.div key="back" className="flex h-14 items-center gap-2 pl-2 pr-4" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: 0.14 }}>
+                <Link href="/" aria-label="Back to Home" className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full px-2 text-sm font-semibold text-royal hover:bg-royal/5">
+                  <Icon name="back" className="size-5" />
+                  {t("Back to Home")}
+                </Link>
+                <p data-testid="view-title" className="min-w-0 flex-1 truncate text-right font-[family-name:var(--font-heading)] text-[15px] font-bold">
+                  {t(title)}
+                </p>
+              </motion.div>
+            )}
+          </AnimatePresence>
+          {!online && (
+            <p role="status" className="flex items-center justify-center gap-1.5 bg-amber-50/90 py-1 text-xs font-medium text-amber-800">
+              <Icon name="wifiOff" className="size-3.5" />
+              {t("Offline")}
+            </p>
+          )}
+          </div>
+        </header>
 
-      {/* Desktop sidebar */}
-      <aside className="glass fixed inset-y-4 left-4 z-30 hidden w-60 flex-col overflow-y-auto rounded-3xl p-4 lg:flex print:hidden">
-        <Link href="/" className="flex items-center gap-3 rounded-2xl p-2">
-          <Logo />
-          <span>
-            <span className="block text-lg font-bold leading-none tracking-tight">Valky</span>
-            <span className="mt-1 block text-[11px] text-slate-500">Walk • Verify • Print • Travel</span>
-          </span>
-        </Link>
-        <nav aria-label="Main" className="mt-6 flex flex-col gap-1">
+        <main className="min-w-0 flex-1 px-3 pb-[5.5rem] pt-3 print:p-0">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={`${pathname}:${city}`}
+              initial={{ opacity: 0, x: home ? -12 : 12 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: home ? 12 : -12 }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <FrozenRoute>{children}</FrozenRoute>
+            </motion.div>
+          </AnimatePresence>
+        </main>
+
+        <DriveDrawer />
+        <Reminders />
+
+        <nav aria-label="Main" className="glass-bar fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-40 mx-auto grid w-[calc(100%-1.5rem)] max-w-[26.5rem] grid-cols-4 rounded-full p-1 print:hidden">
           {NAV.map((item) => {
-            const active = isActive(item.href);
-            const count = badge(item.href);
+            const active = tab === item.href;
+            const count = item.href === "/plan" ? saved.length : 0;
             return (
-              <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={sideLink(active)}>
-                <Icon name={item.icon} />
-                <span className="flex-1">{item.label}</span>
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={pathname === item.href ? "page" : undefined}
+                className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold ${active ? "text-royal" : "text-slate-500"}`}
+              >
+                {/* The lens: one glass highlight that glides to the tab you are on. */}
+                {active && (
+                  <motion.span
+                    layoutId="nav-lens"
+                    data-testid="nav-lens"
+                    transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                    className="absolute inset-0 rounded-full border border-white bg-white/90 shadow-[0_4px_16px_rgba(30,64,175,0.16),inset_0_1px_0_#fff]"
+                  />
+                )}
+                <Icon name={item.icon} className="relative size-[22px]" />
+                <span className="relative leading-none">{t(item.label)}</span>
                 {count > 0 && (
-                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${active ? "bg-white/20" : "bg-royal/10 text-royal"}`}>
+                  <span className="absolute left-1/2 top-1.5 z-10 ml-2 min-w-4 rounded-full bg-royal px-1 text-center text-[10px] font-semibold leading-4 text-white">
                     {count}
+                    <span className="sr-only"> saved</span>
                   </span>
                 )}
               </Link>
             );
           })}
         </nav>
-        <Link
-          href="/post"
-          aria-current={isActive("/post") ? "page" : undefined}
-          className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-royal/30 bg-royal/10 px-4 text-sm font-semibold text-royal transition hover:bg-royal/15"
-        >
-          <Icon name="plus" className="size-4" />
-          Post Walk-in
-        </Link>
-        <nav aria-label="More" className="mt-4 flex flex-col gap-1 border-t border-slate-200/70 pt-4">
-          {more.map((item) => {
-            const active = isActive(item.href);
-            return (
-              <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={sideLink(active)}>
-                <Icon name={item.icon} />
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="mt-auto flex flex-col gap-3 pt-4">
-          {!online && <OfflinePill />}
-          <InstallButton />
-          {auth.status === "user" && auth.user ? (
-            <div className="rounded-2xl bg-white/60 p-3">
-              <p className="truncate text-sm font-semibold">{auth.user.name || auth.user.email}</p>
-              <p className="mt-0.5 text-xs text-slate-500">
-                {auth.credits} {auth.credits === 1 ? "credit" : "credits"}
-                {auth.user.pass ? " · Placement Pass" : ""}
-              </p>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <button type="button" onClick={auth.openUpgrade} className="min-h-9 rounded-xl bg-royal text-xs font-semibold text-white">
-                  Upgrade
-                </button>
-                <button type="button" onClick={() => void auth.signOut()} className="min-h-9 rounded-xl bg-slate-100 text-xs font-semibold text-slate-600">
-                  Sign out
-                </button>
-              </div>
-            </div>
-          ) : (
-            auth.status !== "loading" && (
-              <button type="button" onClick={auth.openAuth} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-ink px-4 text-sm font-semibold text-white">
-                <Icon name="user" className="size-4" />
-                Sign in
-              </button>
-            )
-          )}
-        </div>
-      </aside>
-
-      {/* Mobile top bar */}
-      <div className="flex items-center justify-between gap-2 px-4 pt-[max(1rem,env(safe-area-inset-top))] lg:hidden print:hidden">
-        <Link href="/" className="flex items-center gap-2.5">
-          <Logo className="size-8" />
-          <span className="text-lg font-bold tracking-tight">Valky</span>
-        </Link>
-        <div className="flex items-center gap-2">
-          {!online && <OfflinePill />}
-          <InstallButton compact />
-          <Link
-            href="/post"
-            className="inline-flex min-h-10 items-center gap-1 rounded-full border border-royal/30 bg-royal/10 px-3 text-xs font-semibold text-royal"
-          >
-            <Icon name="plus" className="size-4" />
-            Post
-          </Link>
-          <Link
-            href="/dashboard"
-            aria-label="My applications and settings"
-            className="flex size-10 items-center justify-center rounded-full border border-white/60 bg-white/70 text-slate-600"
-          >
-            <Icon name="user" />
-          </Link>
-        </div>
       </div>
-
-      <main className="px-4 pb-32 pt-5 lg:pb-12 lg:pl-[17.5rem] lg:pr-8 lg:pt-10 print:p-0">
-        <div className="mx-auto w-full max-w-5xl print:max-w-none">{children}</div>
-      </main>
-
-      <SurvivalChat />
-
-      {/* Mobile floating dock */}
-      <nav
-        aria-label="Main"
-        className="glass fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto grid max-w-md grid-cols-4 gap-1 rounded-[28px] p-1.5 shadow-[0_12px_40px_rgb(15,23,42,0.12)] lg:hidden print:hidden"
-      >
-        {NAV.map((item) => {
-          const active = isActive(item.href);
-          const count = badge(item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              className={`relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-[22px] text-[11px] font-medium transition active:scale-95 ${
-                active ? "bg-royal text-white shadow-[0_6px_18px_rgb(29,78,216,0.25)]" : "text-slate-500"
-              }`}
-            >
-              <Icon name={item.icon} className="size-[22px]" />
-              <span className="leading-none">{item.label}</span>
-              {count > 0 && !active && (
-                <span className="absolute right-3 top-1.5 min-w-4 rounded-full bg-royal px-1 text-center text-[10px] font-semibold leading-4 text-white">
-                  {count}
-                  <span className="sr-only"> items</span>
-                </span>
-              )}
-            </Link>
-          );
-        })}
-      </nav>
-    </>
-  );
-}
-
-function OfflinePill() {
-  return (
-    <span role="status" className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1.5 text-xs font-medium text-amber-800">
-      <Icon name="wifiOff" className="size-3.5" />
-      Offline
-    </span>
+    </MotionConfig>
   );
 }

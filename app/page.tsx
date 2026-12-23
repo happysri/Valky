@@ -1,5 +1,5 @@
-import { WalkinsView } from "@/components/WalkinsView";
+import { HomeView } from "@/components/HomeView";
 
 export default function Page() {
-  return <WalkinsView />;
+  return <HomeView />;
 }

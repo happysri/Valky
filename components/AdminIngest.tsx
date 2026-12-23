@@ -70,7 +70,7 @@ export function AdminIngest() {
       <PageHeader title="Admin Ingest" subtitle="Paste messy messages, review, publish." />
 
       <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
-        <section aria-labelledby="paste-heading" className="glass grid gap-3 rounded-3xl p-4">
+        <section aria-labelledby="paste-heading" className="glass grid gap-3 rounded-xl p-4">
           <h2 id="paste-heading" className="font-semibold">
             1. Paste messages
           </h2>
@@ -102,7 +102,7 @@ export function AdminIngest() {
           )}
         </section>
 
-        <section aria-labelledby="review-heading" className="glass grid gap-3 rounded-3xl p-4">
+        <section aria-labelledby="review-heading" className="glass grid gap-3 rounded-xl p-4">
           <h2 id="review-heading" className="font-semibold">
             2. Review and publish
           </h2>
@@ -114,14 +114,14 @@ export function AdminIngest() {
             <>
               <ul className="grid gap-2">
                 {parsed.map((p, i) => (
-                  <li key={i} className={`rounded-2xl p-3 ${p.error ? "bg-red-50" : "bg-white/60"}`}>
+                  <li key={i} className={`rounded-2xl p-3 ${p.error ? "bg-red-50" : "bg-slate-50"}`}>
                     <label className="flex cursor-pointer items-start gap-3">
                       <input
                         type="checkbox"
                         checked={p.include}
                         disabled={Boolean(p.error)}
                         onChange={() => setParsed((list) => list!.map((x, j) => (j === i ? { ...x, include: !x.include } : x)))}
-                        className="mt-1 size-5 shrink-0 accent-[#1D4ED8]"
+                        className="mt-1 size-5 shrink-0 accent-[#1E40AF]"
                       />
                       <span className="min-w-0 text-sm">
                         <span className="block font-semibold">
@@ -140,8 +140,8 @@ export function AdminIngest() {
                   </li>
                 ))}
               </ul>
-              <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-white/60 p-3">
-                <input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[#1D4ED8]" />
+              <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-slate-50 p-3">
+                <input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[#1E40AF]" />
                 <span className="text-sm text-slate-600">
                   <strong className="font-semibold text-ink">Mark as Verified Drive.</strong> Tick only if you have confirmed these
                   drives yourself. Otherwise they are listed as unverified.
@@ -193,7 +193,7 @@ function Queue({ onUseText }: { onUseText: (text: string) => void }) {
   };
 
   return (
-    <section aria-labelledby="queue-heading" className="glass mt-4 rounded-3xl p-4">
+    <section aria-labelledby="queue-heading" className="glass mt-4 rounded-xl p-4">
       <h2 id="queue-heading" className="mb-3 font-semibold">
         Submissions to review{items ? ` (${items.length})` : ""}
       </h2>
@@ -207,7 +207,7 @@ function Queue({ onUseText }: { onUseText: (text: string) => void }) {
       ) : (
         <ul className="grid gap-2">
           {items.map((s) => (
-            <li key={s.id} className="grid gap-3 rounded-2xl bg-white/60 p-3 md:grid-cols-[1fr_auto] md:items-start">
+            <li key={s.id} className="grid gap-3 rounded-2xl bg-slate-50 p-3 md:grid-cols-[1fr_auto] md:items-start">
               <div className="min-w-0 text-sm">
                 <p className="font-semibold">
                   {s.kind === "student" ? "Student submission" : "Recruiter submission"}

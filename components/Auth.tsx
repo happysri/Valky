@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EMPTY_IDS, KEYS, STORE_EVENT, clearAllData, readStored, writeStored } from "@/lib/hooks";
 import { EMPTY_RESUME } from "@/lib/review";
@@ -51,12 +52,18 @@ const localSnapshot = () => ({
   areas: readStored<string[]>(KEYS.areas, EMPTY_IDS),
 });
 
+/** Fired when a sync paid out a referral bonus, so the credit count is read again. */
+const CREDITS_EVENT = "valky:credits";
+
 const pushLocal = () =>
-  fetch("/api/me", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(localSnapshot()) }).catch(
-    () => {
+  fetch("/api/me", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(localSnapshot()) })
+    .then(async (res) => {
+      const body = res.ok ? ((await res.json().catch(() => null)) as { referralBonus?: boolean } | null) : null;
+      if (body?.referralBonus) window.dispatchEvent(new Event(CREDITS_EVENT));
+    })
+    .catch(() => {
       // Offline: the next change (or the next sign-in) syncs again.
-    },
-  );
+    });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>("loading");
@@ -108,6 +115,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void refresh();
+    const onCredits = () => void refresh();
+    window.addEventListener(CREDITS_EVENT, onCredits);
+    return () => window.removeEventListener(CREDITS_EVENT, onCredits);
   }, [refresh]);
 
   // While signed in, save local changes to the account (debounced).
@@ -180,13 +190,16 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center p-2 sm:items-center sm:p-4 print:hidden">
-      <div aria-hidden="true" className="absolute inset-0 bg-slate-900/25 backdrop-blur-[2px]" onClick={onClose} />
-      <section
+    <div className="fixed inset-0 z-[60] flex items-end justify-center print:hidden">
+      <motion.div aria-hidden="true" className="absolute inset-0 bg-slate-900/35" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }} />
+      <motion.section
+        initial={{ y: 48, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ type: "spring", damping: 30, stiffness: 340 }}
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
-        className="glass relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-[28px] bg-white/90! p-5 shadow-[0_20px_60px_rgb(15,23,42,0.2)]"
+        className="glass relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[2rem] border-b-0 bg-white/90! p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl"
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <h2 id="modal-title" className="text-xl font-bold tracking-tight">
@@ -203,7 +216,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
           </button>
         </div>
         {children}
-      </section>
+      </motion.section>
     </div>
   );
 }
@@ -250,14 +263,18 @@ function AuthModal({ onClose }: { onClose: () => void }) {
       const res = await fetch(`/api/auth/${mode}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(mode === "signup" ? { email, password, name, consent } : { email, password }),
+        body: JSON.stringify(mode === "signup" ? { email, password, name, consent, ref: readStored<string>(KEYS.ref, "") || undefined } : { email, password }),
       });
       if (!res.ok) {
         const err = (await res.json().catch(() => null)) as { message?: string } | null;
         return setError(err?.message ?? "Something went wrong. Please try again.");
       }
       // Consent given at sign-up also covers the AI features on this device.
-      if (mode === "signup") writeStored(KEYS.consent, { granted: true, at: new Date().toISOString() });
+      if (mode === "signup") {
+        writeStored(KEYS.consent, { granted: true, at: new Date().toISOString() });
+        // The invite code has been used (or was not valid); it must not follow a later account.
+        writeStored(KEYS.ref, "");
+      }
       await auth.refresh();
       onClose();
     } catch {
@@ -335,8 +352,8 @@ function AuthModal({ onClose }: { onClose: () => void }) {
             </label>
 
             {mode === "signup" && (
-              <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-white/70 p-3">
-                <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[#1D4ED8]" />
+              <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-white p-3">
+                <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[#1E40AF]" />
                 <span className="text-[13px] leading-relaxed text-slate-600">
                   <strong className="font-semibold text-ink">Privacy consent (DPDP Act 2023).</strong> I agree that Valky may store my
                   profile, resume and saved walk-ins, and send my resume and mock-interview answers to its AI service to review
@@ -353,7 +370,12 @@ function AuthModal({ onClose }: { onClose: () => void }) {
             <button type="submit" disabled={busy || off} className={`${btnPrimary} w-full`}>
               {busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}
             </button>
-            {mode === "signup" && <p className="text-center text-xs text-slate-500">New accounts start with 1 free resume download.</p>}
+            {mode === "signup" && (
+              <p className="text-center text-xs text-slate-500">
+                New accounts start with 1 free resume download.
+                {readStored<string>(KEYS.ref, "") ? " Invited by a friend: you both get +1 more once you add your resume." : ""}
+              </p>
+            )}
           </form>
         )}
       </div>
@@ -394,8 +416,8 @@ function loadCheckout() {
 }
 
 const PLAN_CARDS = [
-  { plan: "single", price: "₹29", title: "Single Resume Download", points: ["1 resume download credit", "Pay once with UPI"] },
-  { plan: "pass", price: "₹99", title: "Placement Pass", points: ["10 resume templates", "Unlimited AI mock interviews"] },
+  { plan: "single", price: "₹29", title: "Single Resume Download", points: ["1 download in any premium resume template", "Pay once with UPI"] },
+  { plan: "pass", price: "₹99", title: "Placement Pass", points: ["All 4 ATS resume templates, unlimited downloads", "Unlimited AI mock interviews"] },
 ] as const;
 
 function UpgradeModal({ onClose }: { onClose: () => void }) {
@@ -428,7 +450,7 @@ function UpgradeModal({ onClose }: { onClose: () => void }) {
         name: "Valky",
         description: data.description,
         prefill: { email: data.email },
-        theme: { color: "#1D4ED8" },
+        theme: { color: "#1E40AF" },
         modal: { ondismiss: () => setBusy(null) },
         handler: async (response) => {
           const verify = await fetch("/api/verify-payment", {
@@ -467,7 +489,7 @@ function UpgradeModal({ onClose }: { onClose: () => void }) {
         {PLAN_CARDS.map((p) => {
           const owned = p.plan === "pass" && auth.user?.pass;
           return (
-            <div key={p.plan} className={`rounded-3xl border p-4 ${p.plan === "pass" ? "border-royal/30 bg-royal/5" : "border-slate-200/80 bg-white/70"}`}>
+            <div key={p.plan} className={`rounded-xl border p-4 ${p.plan === "pass" ? "border-royal/30 bg-royal/5" : "border-line bg-white"}`}>
               <div className="flex items-baseline justify-between gap-3">
                 <h3 className="font-semibold">{p.title}</h3>
                 <span className="text-2xl font-bold text-royal">{p.price}</span>

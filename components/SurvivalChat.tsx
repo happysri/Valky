@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { WALKINS } from "@/lib/data";
+import { useWalkins } from "@/lib/walkins";
 import { formatKm, mapsPlaceUrl, roadKm } from "@/lib/geo";
 import { EMPTY_IDS, KEYS, toggle, useStored } from "@/lib/hooks";
-import { FOOD_MAX_PRICE, MORNING_CHECKLIST, PLACES, PRINT_MAX_RATE } from "@/lib/places";
+import { FOOD_MAX_PRICE, MORNING_CHECKLIST, cityPlaces, PRINT_MAX_RATE } from "@/lib/places";
 import type { Place, Walkin } from "@/lib/types";
 import { Icon } from "./icons";
 import { inputCls } from "./ui";
@@ -30,7 +30,7 @@ function topicFor(text: string): Topic | "unknown" {
 }
 
 function nearby(kind: Place["kind"], venue: Walkin) {
-  return PLACES.filter((p) => p.kind === kind && (kind === "print" ? p.price <= PRINT_MAX_RATE : p.price < FOOD_MAX_PRICE))
+  return cityPlaces().filter((p) => p.kind === kind && (kind === "print" ? p.price <= PRINT_MAX_RATE : p.price < FOOD_MAX_PRICE))
     .map((p) => ({ place: p, km: roadKm(venue, p) }))
     .sort((a, b) => a.km - b.km)
     .slice(0, 3);
@@ -46,11 +46,12 @@ export function SurvivalChat() {
   const logRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
+  const WALKINS = useWalkins();
   const planned = useMemo(
     () => WALKINS.filter((w) => saved.includes(w.id)).sort((a, b) => a.dayOffset - b.dayOffset || a.start.localeCompare(b.start)),
-    [saved],
+    [WALKINS, saved],
   );
-  const others = useMemo(() => WALKINS.filter((w) => !saved.includes(w.id)), [saved]);
+  const others = useMemo(() => WALKINS.filter((w) => !saved.includes(w.id)), [WALKINS, saved]);
   // Default to the next stop in the day plan.
   const venue = WALKINS.find((w) => w.id === pickedVenue) ?? planned[0] ?? WALKINS[0];
 
@@ -103,7 +104,7 @@ export function SurvivalChat() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="chat-title"
-        className="glass absolute inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] flex max-h-[86dvh] flex-col rounded-[28px] bg-white/90! shadow-[0_20px_60px_rgb(15,23,42,0.2)] lg:inset-x-auto lg:bottom-6 lg:right-6 lg:max-h-[min(46rem,calc(100dvh-3rem))] lg:w-[26rem]"
+        className="glass absolute inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] flex max-h-[86dvh] flex-col rounded-2xl bg-white! shadow-xl lg:inset-x-auto lg:bottom-6 lg:right-6 lg:max-h-[min(46rem,calc(100dvh-3rem))] lg:w-[26rem]"
       >
         <header className="flex items-center justify-between gap-3 px-4 pb-2 pt-4">
           <div>
@@ -160,7 +161,7 @@ export function SurvivalChat() {
           </div>
         </div>
 
-        <div className="border-t border-slate-200/70 px-4 pb-4 pt-3">
+        <div className="border-t border-line px-4 pb-4 pt-3">
           <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none]">
             {PROMPTS.map((p) => (
               <button
@@ -203,7 +204,10 @@ function Bubble({ children }: { children: React.ReactNode }) {
 }
 
 function Answer({ topic, venueId }: { topic: Topic | "unknown"; venueId: string }) {
-  const venue = WALKINS.find((w) => w.id === venueId)!;
+  const WALKINS = useWalkins();
+  // A pasted drive can expire or be cleared after the message was sent.
+  const venue = WALKINS.find((w) => w.id === venueId);
+  if (!venue) return <Bubble>That drive is no longer in your list.</Bubble>;
 
   if (topic === "unknown") {
     return <Bubble>I can help with three things: the nearest print shop, budget tiffin or lunch, and your document checklist.</Bubble>;
@@ -217,7 +221,7 @@ function Answer({ topic, venueId }: { topic: Topic | "unknown"; venueId: string 
         {topic === "print" ? "Print shops" : "Budget food"} near {venue.company}, {venue.area}:
       </Bubble>
       {results.map(({ place, km }) => (
-        <article key={place.id} className="rounded-2xl border border-slate-200/70 bg-white p-3">
+        <article key={place.id} className="rounded-2xl border border-line bg-white p-3">
           <div className="flex items-start justify-between gap-3">
             <h3 className="font-semibold leading-snug">{place.name}</h3>
             <span className="shrink-0 rounded-full bg-royal/10 px-2.5 py-1 text-xs font-bold text-royal">
@@ -256,7 +260,7 @@ function Checklist({ venue }: { venue: Walkin }) {
   const done = items.filter((i) => packed.includes(i)).length;
 
   return (
-    <article className="rounded-2xl border border-slate-200/70 bg-white p-3">
+    <article className="rounded-2xl border border-line bg-white p-3">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="font-semibold leading-snug">7:30 AM interview checklist</h3>
@@ -276,7 +280,7 @@ function Checklist({ venue }: { venue: Walkin }) {
                   type="checkbox"
                   checked={checked}
                   onChange={() => setPacked((p) => toggle(p, item))}
-                  className="size-5 accent-[#1D4ED8]"
+                  className="size-5 accent-[#1E40AF]"
                 />
                 <span className={`text-sm ${checked ? "text-slate-400 line-through" : ""}`}>{item}</span>
               </label>

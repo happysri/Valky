@@ -1,20 +1,38 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { WALKINS } from "@/lib/data";
+import { useEffect, useRef, useState } from "react";
+import { STREAMS, streamOf } from "@/lib/streams";
+import { useWalkins } from "@/lib/walkins";
 import { KEYS, useConsent, useOnline, useStored } from "@/lib/hooks";
+import { useT } from "@/lib/i18n";
+import { ResumeReadError, foundFields, parseResume, pdfLines } from "@/lib/resumeparse";
 import { EMPTY_RESUME, basicReview, isResumeEmpty, splitLines, splitList } from "@/lib/review";
 import type { Resume, Review, ReviewTarget } from "@/lib/types";
 import { useAuth } from "./Auth";
 import { Icon } from "./icons";
-import { PageHeader, btnGhost, btnPrimary, inputCls } from "./ui";
+import { PrintPack } from "./PrintPack";
+import { PageHeader, Tabs, btnGhost, btnPrimary, inputCls } from "./ui";
 
-type Tab = "edit" | "preview" | "ai";
+type Tab = "edit" | "ai" | "preview" | "bundle";
 type ReviewState =
   | { status: "idle" }
   | { status: "loading" }
   | { status: "done"; review: Review; source: "ai" | "basic"; note?: string };
+
+/**
+ * Four single-column layouts with real, selectable text and standard section names, so
+ * applicant-tracking software reads them the same way. The first is free; the others need
+ * a download credit (₹29) or the Placement Pass (₹99).
+ */
+type TemplateKey = "classic" | "modern" | "compact" | "formal";
+const TEMPLATES: { key: TemplateKey; label: string; note: string; premium: boolean }[] = [
+  { key: "classic", label: "Classic", note: "Clean and balanced", premium: false },
+  { key: "modern", label: "Modern", note: "Blue accents, bold name", premium: true },
+  { key: "compact", label: "Compact", note: "Fits more on one page", premium: true },
+  { key: "formal", label: "Formal", note: "Serif, centred header", premium: true },
+];
+const isTemplate = (v: string): v is TemplateKey => TEMPLATES.some((t) => t.key === v);
 
 export function ResumeView() {
   const [stored, setResume] = useStored<Resume>(KEYS.resume, EMPTY_RESUME);
@@ -26,19 +44,50 @@ export function ResumeView() {
   const online = useOnline();
   const [consent] = useConsent();
   const auth = useAuth();
+  const t = useT();
+  const WALKINS = useWalkins("all");
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [storedTemplate, setTemplate] = useStored<string>(KEYS.template, "classic");
+  const template: TemplateKey = isTemplate(storedTemplate) ? storedTemplate : "classic";
+  const premium = TEMPLATES.find((t) => t.key === template)!.premium;
+  // Where no accounts backend is connected there is nothing to charge against, so every template is open.
+  const accounts = auth.status === "user" || auth.status === "anon";
+  const hasPass = Boolean(auth.user?.pass);
 
-  // A download costs one credit. Where no accounts backend is connected, printing stays free.
-  const download = async () => {
+  // A link such as /resume?drive=w13 opens with that drive as the review target.
+  useEffect(() => {
+    const drive = new URLSearchParams(window.location.search).get("drive");
+    if (drive) {
+      setTargetId(drive);
+      setTab("ai");
+    }
+    if (window.location.hash === "#print-pack") setTab("bundle");
+  }, []);
+
+  // The Classic template always prints free. A premium template costs one credit, or nothing with the Placement Pass.
+  const [made, setMade] = useState<string | null>(null);
+  const deliver = async (how: "pdf" | "print") => {
+    if (how === "print") return window.print();
+    try {
+      const { buildResumePdf, resumeFileName, saveBytes } = await import("@/lib/resumepdf");
+      const { bytes, pages } = await buildResumePdf(resume, template);
+      saveBytes(bytes, resumeFileName(resume));
+      setMade(`${resumeFileName(resume)} downloaded · ${pages} ${pages === 1 ? "page" : "pages"} · made on this phone, nothing uploaded.`);
+    } catch {
+      setDownloadError("Could not build the PDF on this device. Use Print instead and choose “Save as PDF”.");
+    }
+  };
+  const download = async (how: "pdf" | "print" = "pdf") => {
     setDownloadError(null);
-    if (auth.status === "off" || auth.status === "loading") return window.print();
+    setMade(null);
+    if (!premium || !accounts || hasPass) return deliver(how);
     if (auth.status === "anon") return auth.openAuth();
     if (auth.credits < 1) return auth.openUpgrade();
     const res = await fetch("/api/credits/use", { method: "POST" }).catch(() => null);
     if (res?.status === 402) return auth.openUpgrade();
     if (!res?.ok) return setDownloadError("Could not use a credit. Check your connection and try again.");
     await auth.refresh();
-    window.print();
+    await deliver(how);
   };
 
   const patch = (p: Partial<Resume>) => setResume((r) => ({ ...EMPTY_RESUME, ...r, ...p }));
@@ -50,11 +99,10 @@ export function ResumeView() {
   })();
 
   const review = async () => {
-    const fallback = (note: string) =>
-      setState({ status: "done", review: basicReview(resume, target), source: "basic", note });
+    const fallback = (note: string) => setState({ status: "done", review: basicReview(resume, target), source: "basic", note });
 
     if (!consent.granted) {
-      return fallback("AI review needs your privacy consent. Turn it on in My Applications > Profile Settings. Showing Valky's built-in checks.");
+      return fallback("AI review needs your privacy consent. Turn it on in Profile > Account & Privacy. Showing Valky's built-in checks.");
     }
     if (!online) return fallback("You are offline, so these are Valky's built-in checks.");
     setState({ status: "loading" });
@@ -79,92 +127,195 @@ export function ResumeView() {
     }
   };
 
+  const printNote = !premium
+    ? "Classic prints free."
+    : !accounts
+      ? "All templates are open in this demo."
+      : hasPass
+        ? "Included in your Placement Pass."
+        : auth.status === "user"
+          ? `Uses 1 credit · ${auth.credits} left`
+          : "Sign in to print this template.";
+
   return (
     <>
-      <PageHeader
-        title="Resume & AI"
-        subtitle="Build it once. Review it. Print it."
-        action={
-          <button type="button" onClick={download} disabled={empty} className={`${btnPrimary} shrink-0`}>
-            <Icon name="printer" className="size-4" />
-            Print
-          </button>
-        }
+      <PageHeader title={t("Resume Studio")} subtitle="Upload or build it, fix it for the role, print it." />
+      <Tabs
+        label="Resume sections"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          ["edit", "Edit"],
+          ["ai", "ATS Fixes"],
+          ["preview", "Templates"],
+          ["bundle", "Print Bundle"],
+        ]}
       />
 
-      {auth.status !== "off" && auth.status !== "loading" && (
-        <p className="-mt-2 mb-4 text-right text-xs text-slate-500 print:hidden">
-          {auth.status === "user"
-            ? `Printing uses 1 credit · ${auth.credits} left`
-            : "Sign in to print. New accounts get 1 free download."}
-        </p>
-      )}
-      {downloadError && (
-        <p role="alert" className="mb-4 rounded-2xl bg-red-50 px-3 py-2 text-sm text-red-700 print:hidden">
-          {downloadError}
-        </p>
+      {tab === "edit" && (
+        <div className="print:hidden">
+          <PdfImport empty={empty} onUse={patch} />
+          <ResumeForm resume={resume} patch={patch} />
+        </div>
       )}
 
-      <Link href="/interview" className="glass mb-4 flex min-h-14 items-center gap-3 rounded-3xl px-4 py-3 print:hidden">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-royal/10 text-royal">
-          <Icon name="chat" />
-        </span>
-        <span className="flex-1">
-          <span className="block text-sm font-semibold">Mock Interview</span>
-          <span className="block text-xs text-slate-500">Flashcards and a live AI round for your company.</span>
-        </span>
-        <Icon name="chevron" className="size-5 -rotate-90 text-slate-400" />
-      </Link>
+      {tab === "ai" && (
+        <div className="print:hidden">
+          <AiPanel state={state} disabled={empty} targetId={targetId} onTarget={setTargetId} onReview={review} onUseSummary={(s) => patch({ summary: s })} currentSummary={resume.summary} />
+          <Link href={targetId ? `/prep?drive=${targetId}` : "/prep"} className={`${btnGhost} mt-3 w-full`}>
+            <Icon name="mic" className="size-4" />
+            Open Pocket Coach
+          </Link>
+        </div>
+      )}
 
-      {/* Mobile: one panel at a time */}
-      <div className="mb-4 grid grid-cols-3 rounded-2xl bg-slate-200/50 p-1 lg:hidden print:hidden" role="tablist" aria-label="Resume sections">
-        {(
-          [
-            ["edit", "Edit"],
-            ["preview", "Preview"],
-            ["ai", "AI review"],
-          ] as const
-        ).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            role="tab"
-            aria-selected={tab === value}
-            onClick={() => setTab(value)}
-            className={`min-h-10 rounded-xl text-sm font-medium transition ${tab === value ? "bg-white text-ink shadow-sm" : "text-slate-500"}`}
-          >
-            {label}
-          </button>
-        ))}
+      {/* The sheet stays mounted for printing whichever tab is open. */}
+      <div className={tab === "preview" ? "" : "hidden print:block"}>
+        <div className="glass mb-3 rounded-2xl p-3.5 print:hidden">
+          <h2 className="text-sm font-bold">ATS resume templates</h2>
+          <div role="radiogroup" aria-label="Resume template" className="mt-2 grid grid-cols-2 gap-2">
+            {TEMPLATES.map((tp) => {
+              const on = tp.key === template;
+              const locked = tp.premium && accounts && !hasPass;
+              return (
+                <button
+                  key={tp.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => setTemplate(tp.key)}
+                  className={`rounded-xl border p-2.5 text-left transition ${on ? "border-royal bg-royal/5 ring-1 ring-royal" : "border-white/80 bg-white/60 hover:bg-white"}`}
+                >
+                  <span className="flex items-center justify-between gap-1 text-sm font-semibold">
+                    {tp.label}
+                    <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${locked ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-verified"}`}>
+                      {!tp.premium ? "Free" : locked ? "₹29" : hasPass ? "Pass" : "Open"}
+                    </span>
+                  </span>
+                  <span className="mt-0.5 block text-xs text-slate-500">{tp.note}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
+            <button type="button" onClick={() => download("pdf")} disabled={empty} className={btnPrimary}>
+              <Icon name="download" className="size-4" />
+              Download PDF
+            </button>
+            <button type="button" onClick={() => download("print")} disabled={empty} className={btnGhost}>
+              <Icon name="printer" className="size-4" />
+              Print
+            </button>
+          </div>
+          {made && (
+            <p role="status" data-testid="pdf-made" className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+              {made}
+            </p>
+          )}
+          <p className="mt-1.5 text-center text-xs text-slate-500">
+            {printNote}
+            {premium && accounts && !hasPass && (
+              <>
+                {" "}
+                <button type="button" onClick={auth.status === "user" ? auth.openUpgrade : auth.openAuth} className="font-semibold text-royal">
+                  ₹29 single · ₹99 Placement Pass
+                </button>
+              </>
+            )}
+          </p>
+          {downloadError && (
+            <p role="alert" className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+              {downloadError}
+            </p>
+          )}
+        </div>
+        <ResumeSheet resume={resume} template={template} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2 lg:items-start print:block">
-        <div className={`flex-col gap-4 print:hidden ${tab === "preview" ? "hidden lg:flex" : "flex"}`}>
-          <div className={tab === "ai" ? "hidden lg:block" : ""}>
-            <ResumeForm resume={resume} patch={patch} />
-          </div>
-          <div className={tab === "edit" ? "hidden lg:block" : ""}>
-            <AiPanel
-              state={state}
-              disabled={empty}
-              targetId={targetId}
-              onTarget={setTargetId}
-              onReview={review}
-              onUseSummary={(s) => patch({ summary: s })}
-              currentSummary={resume.summary}
-            />
-          </div>
+      {tab === "bundle" && (
+        <div id="print-pack" className="print:hidden">
+          <PrintPack defaultOpen />
         </div>
-
-        <div className={`lg:sticky lg:top-10 print:static print:block ${tab === "preview" ? "block" : "hidden lg:block"}`}>
-          <ResumeSheet resume={resume} />
-        </div>
-      </div>
+      )}
     </>
   );
 }
 
-/* ---------- Form ---------- */
+/** Reads a resume PDF on this device and fills the form from it. Nothing is uploaded. */
+function PdfImport({ empty, onUse }: { empty: boolean; onUse: (p: Partial<Resume>) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  /** What was read, waiting for the user to confirm replacing what they already typed. */
+  const [pending, setPending] = useState<Partial<Resume> | null>(null);
+
+  // Only fields the PDF actually had are written, so nothing typed by hand is blanked.
+  const apply = (p: Partial<Resume>) => {
+    const filled = Object.fromEntries(Object.entries(p).filter(([, v]) => (Array.isArray(v) ? v.length > 0 : Boolean(v)))) as Partial<Resume>;
+    onUse(filled);
+    setPending(null);
+    setNote(`Filled in: ${foundFields(p).join(", ")}. Check every field below; PDF layouts vary.`);
+  };
+
+  const read = async (file: File | undefined) => {
+    if (!file) return;
+    setError(null);
+    setNote(null);
+    setPending(null);
+    setBusy(true);
+    try {
+      const parsed = parseResume(await pdfLines(file));
+      if (foundFields(parsed).length === 0) setError("Could not recognise any resume sections in this PDF. Type your details in the form instead.");
+      else if (empty) apply(parsed);
+      else setPending(parsed);
+    } catch (e) {
+      setError(e instanceof ResumeReadError ? e.message : "Could not read this PDF on this device. Type your details in the form instead.");
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = "";
+    }
+  };
+
+  return (
+    <div className="glass mb-3 rounded-xl p-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-base font-semibold">Have a resume already?</h2>
+          <p className="text-[13px] text-slate-500">Upload the PDF and Valky fills the form. It is read on this device and never uploaded.</p>
+        </div>
+        <input ref={input} type="file" accept="application/pdf,.pdf" className="sr-only" aria-label="Resume PDF" onChange={(e) => void read(e.target.files?.[0])} />
+        <button type="button" onClick={() => input.current?.click()} disabled={busy} className={btnPrimary}>
+          <Icon name="file" className="size-4" />
+          {busy ? "Reading…" : "Upload PDF"}
+        </button>
+      </div>
+      {pending && (
+        <div role="alert" className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          Found: {foundFields(pending).join(", ")}. Replace those parts of what you have typed?
+          <div className="mt-2 flex gap-2">
+            <button type="button" onClick={() => apply(pending)} className={`${btnGhost} min-h-9`}>
+              Replace
+            </button>
+            <button type="button" onClick={() => setPending(null)} className={`${btnGhost} min-h-9`}>
+              Keep mine
+            </button>
+          </div>
+        </div>
+      )}
+      {note && (
+        <p role="status" className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          {note}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
 
 function Field({
   label,
@@ -206,12 +357,16 @@ function Field({
   );
 }
 
+/** Sections share a name, so opening one closes the others and the form never becomes one long page. */
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <fieldset className="glass rounded-3xl p-4">
-      <legend className="float-left mb-3 w-full text-base font-semibold">{title}</legend>
-      <div className="clear-both grid gap-3">{children}</div>
-    </fieldset>
+    <details name="resume-section" open={title === "About you"} className="glass group rounded-2xl">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-3.5 text-sm font-bold [&::-webkit-details-marker]:hidden">
+        {title}
+        <Icon name="chevron" className="size-4 text-slate-400 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="grid gap-3 px-3.5 pb-3.5">{children}</div>
+    </details>
   );
 }
 
@@ -222,16 +377,19 @@ function ResumeForm({ resume, patch }: { resume: Resume; patch: (p: Partial<Resu
     patch({ projects: resume.projects.map((e, j) => (j === i ? { ...e, ...p } : e)) });
 
   return (
-    <form className="grid gap-4" onSubmit={(e) => e.preventDefault()}>
+    <form className="grid gap-2" onSubmit={(e) => e.preventDefault()}>
       <Section title="About you">
         <Field label="Full name" value={resume.name} onChange={(v) => patch({ name: v })} autoComplete="name" />
         <Field label="Headline" value={resume.headline} onChange={(v) => patch({ headline: v })} placeholder="B.Tech CSE graduate · Java and SQL" />
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3">
           <Field label="Phone" type="tel" value={resume.phone} onChange={(v) => patch({ phone: v })} autoComplete="tel" />
           <Field label="Email" type="email" value={resume.email} onChange={(v) => patch({ email: v })} autoComplete="email" />
           <Field label="City" value={resume.city} onChange={(v) => patch({ city: v })} autoComplete="address-level2" />
           <Field label="Link" value={resume.link} onChange={(v) => patch({ link: v })} placeholder="linkedin.com/in/you" />
         </div>
+      </Section>
+
+      <Section title="Summary & skills">
         <Field
           label="Summary"
           rows={4}
@@ -240,6 +398,7 @@ function ResumeForm({ resume, patch }: { resume: Resume; patch: (p: Partial<Resu
           placeholder="Two or three lines: who you are, your strongest skills, the role you want."
         />
         <Field label="Skills" rows={2} value={resume.skills} onChange={(v) => patch({ skills: v })} placeholder="Java, SQL, HTML, Communication" hint="Separate with commas." />
+        <StreamStarter resume={resume} patch={patch} />
       </Section>
 
       <Section title="Education">
@@ -326,8 +485,9 @@ function AiPanel({
   onUseSummary: (s: string) => void;
   currentSummary: string;
 }) {
+  const WALKINS = useWalkins();
   return (
-    <section aria-labelledby="ai-heading" className="glass rounded-3xl p-4">
+    <section aria-labelledby="ai-heading" className="glass rounded-xl p-4">
       <h2 id="ai-heading" className="flex items-center gap-2 text-base font-semibold">
         <Icon name="sparkle" className="size-5 text-royal" />
         AI review
@@ -355,7 +515,7 @@ function AiPanel({
 
       <div aria-live="polite">
         {state.status === "done" && (
-          <div className="mt-5 grid gap-4 border-t border-slate-200/70 pt-4">
+          <div className="mt-5 grid gap-4 border-t border-line pt-4">
             {state.note && <p className="rounded-2xl bg-amber-50 px-3 py-2 text-sm text-amber-800">{state.note}</p>}
 
             <div className="flex items-center gap-4">
@@ -375,7 +535,7 @@ function AiPanel({
                 <h3 className="mb-2 text-sm font-semibold">Fix these</h3>
                 <ul className="grid gap-2">
                   {state.review.fixes.map((f, i) => (
-                    <li key={i} className="rounded-2xl bg-white/60 p-3">
+                    <li key={i} className="rounded-2xl bg-slate-50 p-3">
                       <p className="flex items-center gap-2 text-sm font-semibold">
                         <span
                           className={`size-2 shrink-0 rounded-full ${
@@ -409,7 +569,7 @@ function AiPanel({
             {state.review.improvedSummary && (
               <div>
                 <h3 className="mb-2 text-sm font-semibold">Suggested summary</h3>
-                <p className="rounded-2xl bg-white/60 p-3 text-sm text-slate-700">{state.review.improvedSummary}</p>
+                <p className="rounded-2xl bg-slate-50 p-3 text-sm text-slate-700">{state.review.improvedSummary}</p>
                 <button
                   type="button"
                   disabled={currentSummary === state.review.improvedSummary}
@@ -444,11 +604,42 @@ function AiPanel({
 
 /* ---------- Printable sheet ---------- */
 
-function SheetSection({ title, children }: { title: string; children: React.ReactNode }) {
+const SHEET: Record<TemplateKey, { article: string; header: string; name: string; heading: string; section: string }> = {
+  classic: {
+    article: "text-[13px] leading-relaxed print:text-[11pt]",
+    header: "",
+    name: "text-2xl font-bold tracking-tight text-ink",
+    heading: "border-b border-slate-200 pb-1 text-[11px] font-bold uppercase tracking-[0.12em] text-royal",
+    section: "mt-4",
+  },
+  modern: {
+    article: "text-[13px] leading-relaxed print:text-[11pt]",
+    header: "border-b-2 border-royal pb-3 print:border-black",
+    name: "text-3xl font-extrabold tracking-tight text-royal",
+    heading: "border-l-4 border-royal pl-2 text-sm font-bold text-ink print:border-black",
+    section: "mt-5",
+  },
+  compact: {
+    article: "text-[12px] leading-snug print:text-[10pt]",
+    header: "",
+    name: "text-xl font-bold text-ink",
+    heading: "border-b border-slate-400 text-[10.5px] font-bold uppercase tracking-wide text-ink",
+    section: "mt-2.5",
+  },
+  formal: {
+    article: "font-serif text-[13px] leading-relaxed print:text-[11pt]",
+    header: "text-center",
+    name: "text-2xl font-bold uppercase tracking-wide text-ink",
+    heading: "border-y border-slate-400 py-0.5 text-center text-[11px] font-bold uppercase tracking-[0.18em] text-ink",
+    section: "mt-4",
+  },
+};
+
+function SheetSection({ title, style, children }: { title: string; style: (typeof SHEET)[TemplateKey]; children: React.ReactNode }) {
   return (
-    <section className="mt-4 break-inside-avoid">
-      <h3 className="border-b border-slate-200 pb-1 text-[11px] font-bold uppercase tracking-[0.12em] text-royal print:text-black">{title}</h3>
-      <div className="mt-2">{children}</div>
+    <section className={`${style.section} break-inside-avoid`}>
+      <h3 className={`${style.heading} print:text-black`}>{title}</h3>
+      <div className="mt-1.5">{children}</div>
     </section>
   );
 }
@@ -465,16 +656,17 @@ function Bullets({ text }: { text: string }) {
   );
 }
 
-function ResumeSheet({ resume: r }: { resume: Resume }) {
+function ResumeSheet({ resume: r, template }: { resume: Resume; template: TemplateKey }) {
   if (isResumeEmpty(r)) {
     return (
-      <div className="glass rounded-3xl px-6 py-12 text-center print:hidden">
+      <div className="glass rounded-xl px-6 py-12 text-center print:hidden">
         <p className="font-semibold">Your resume appears here</p>
-        <p className="mx-auto mt-1 max-w-xs text-sm text-slate-500">Fill in the form and it lays itself out on one clean A4 page.</p>
+        <p className="mx-auto mt-1 max-w-xs text-sm text-slate-500">Upload a PDF or fill in the form and it lays itself out on one clean A4 page.</p>
       </div>
     );
   }
 
+  const style = SHEET[template];
   const contact = [r.phone, r.email, r.city, r.link].map((x) => x.trim()).filter(Boolean);
   const skills = splitList(r.skills);
   const education = r.education.filter((e) => e.degree.trim() || e.school.trim());
@@ -483,29 +675,30 @@ function ResumeSheet({ resume: r }: { resume: Resume }) {
   return (
     <article
       aria-label="Resume preview"
-      className="rounded-3xl border border-white/60 bg-white p-6 text-[13px] leading-relaxed text-slate-800 shadow-[0_8px_30px_rgb(0,0,0,0.06)] print:rounded-none print:border-0 print:p-0 print:text-[11pt] print:text-black print:shadow-none"
+      data-template={template}
+      className={`rounded-xl border border-line bg-white p-6 text-slate-800 print:rounded-none print:border-0 print:p-0 print:text-black print:shadow-none ${style.article}`}
     >
-      <header>
-        <h2 className="text-2xl font-bold leading-tight tracking-tight text-ink print:text-black">{r.name || "Your name"}</h2>
+      <header className={style.header}>
+        <h2 className={`leading-tight print:text-black ${style.name}`}>{r.name || "Your name"}</h2>
         {r.headline && <p className="mt-0.5 font-medium text-slate-600 print:text-black">{r.headline}</p>}
-        {contact.length > 0 && <p className="mt-1.5 break-words text-slate-500 print:text-black">{contact.join("  ·  ")}</p>}
+        {contact.length > 0 && <p className="mt-1 break-words text-slate-500 print:text-black">{contact.join("  ·  ")}</p>}
       </header>
 
       {r.summary.trim() && (
-        <SheetSection title="Summary">
+        <SheetSection title="Summary" style={style}>
           <p>{r.summary.trim()}</p>
         </SheetSection>
       )}
 
       {skills.length > 0 && (
-        <SheetSection title="Skills">
-          <p>{skills.join(" · ")}</p>
+        <SheetSection title="Skills" style={style}>
+          <p>{skills.join(template === "compact" ? ", " : " · ")}</p>
         </SheetSection>
       )}
 
       {education.length > 0 && (
-        <SheetSection title="Education">
-          <ul className="grid gap-1.5">
+        <SheetSection title="Education" style={style}>
+          <ul className={template === "compact" ? "grid gap-0.5" : "grid gap-1.5"}>
             {education.map((e, i) => (
               <li key={i} className="flex items-baseline justify-between gap-3">
                 <span>
@@ -521,8 +714,8 @@ function ResumeSheet({ resume: r }: { resume: Resume }) {
       )}
 
       {projects.length > 0 && (
-        <SheetSection title="Projects">
-          <div className="grid gap-2.5">
+        <SheetSection title="Projects" style={style}>
+          <div className={template === "compact" ? "grid gap-1" : "grid gap-2.5"}>
             {projects.map((p, i) => (
               <div key={i} className="break-inside-avoid">
                 <p className="font-semibold">{p.title}</p>
@@ -534,16 +727,65 @@ function ResumeSheet({ resume: r }: { resume: Resume }) {
       )}
 
       {r.experience.trim() && (
-        <SheetSection title="Experience">
+        <SheetSection title="Experience" style={style}>
           <Bullets text={r.experience} />
         </SheetSection>
       )}
 
       {r.achievements.trim() && (
-        <SheetSection title="Achievements">
+        <SheetSection title="Achievements" style={style}>
           <Bullets text={r.achievements} />
         </SheetSection>
       )}
     </article>
+  );
+}
+
+/* ---------- Stream template ---------- */
+
+/** One-tap starting point for the student's field: a headline, a summary to edit, and skills to add if they have them. */
+function StreamStarter({ resume, patch }: { resume: Resume; patch: (p: Partial<Resume>) => void }) {
+  const [streamKey, setStreamKey] = useStored<string>(KEYS.stream, "");
+  const stream = streamOf(streamKey);
+  const have = splitList(resume.skills);
+  const missing = stream ? stream.skills.filter((s) => !have.some((h) => h.toLowerCase() === s.toLowerCase())) : [];
+  const chip = "min-h-9 rounded-full px-3 text-[13px] font-medium transition active:scale-[0.97]";
+
+  return (
+    <div className="rounded-2xl bg-royal/5 p-3 print:hidden">
+      <p className="text-xs font-semibold uppercase tracking-wide text-royal">Stream template</p>
+      <div role="group" aria-label="Your stream" className="mt-2 flex flex-wrap gap-1.5">
+        {STREAMS.map((s) => (
+          <button key={s.key} type="button" aria-pressed={s.key === streamKey} onClick={() => setStreamKey(s.key === streamKey ? "" : s.key)} className={`${chip} ${s.key === streamKey ? "bg-ink text-white" : "bg-white text-slate-700"}`}>
+            {s.label}
+          </button>
+        ))}
+      </div>
+      {stream && (
+        <>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <button type="button" onClick={() => patch({ headline: stream.headline })} disabled={resume.headline.trim() === stream.headline} className={`${btnGhost} min-h-10 text-[13px]`}>
+              Use headline: {stream.headline}
+            </button>
+            <button type="button" onClick={() => patch({ summary: stream.summary })} disabled={resume.summary.trim() !== ""} className={`${btnGhost} min-h-10 text-[13px]`}>
+              {resume.summary.trim() ? "Summary already written" : "Start my summary from a template"}
+            </button>
+          </div>
+          {missing.length > 0 && (
+            <>
+              <p className="mt-3 text-xs text-slate-500">Panels in this stream look for these. Tap only the ones you really have:</p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {missing.map((s) => (
+                  <button key={s} type="button" onClick={() => patch({ skills: [...have, s].join(", ") })} className={`${chip} border border-line bg-white text-slate-700`}>
+                    + {s}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          <p className="mt-2 text-xs text-slate-400">Replace the [bracketed] parts of the summary with your own details before printing.</p>
+        </>
+      )}
+    </div>
   );
 }

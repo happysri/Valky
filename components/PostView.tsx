@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AREAS } from "@/lib/data";
+import { FEATURED_AREAS, activeCityKey } from "@/lib/city";
 import { useAuth } from "./Auth";
 import { Icon } from "./icons";
 import { PageHeader, btnPrimary, inputCls } from "./ui";
@@ -9,7 +9,9 @@ import { PageHeader, btnPrimary, inputCls } from "./ui";
 type Kind = "student" | "recruiter";
 type Result = { tone: "ok" | "error"; text: string } | null;
 
-const EMPTY_DRIVE = { company: "", role: "", date: "", area: AREAS[0] as string, startTime: "", endTime: "", venue: "", landmark: "", eligibility: "", salary: "" };
+/** A blank drive in the first area of the chosen city. */
+const freshDrive = () => ({ ...EMPTY_DRIVE, area: FEATURED_AREAS[activeCityKey()][0] });
+const EMPTY_DRIVE = { company: "", role: "", date: "", area: "", startTime: "", endTime: "", venue: "", landmark: "", eligibility: "", salary: "" };
 
 export function PostView() {
   const auth = useAuth();
@@ -63,7 +65,7 @@ export function PostView() {
 
 function Notice({ title, body, action }: { title: string; body: string; action?: React.ReactNode }) {
   return (
-    <div className="glass rounded-3xl px-6 py-10 text-center">
+    <div className="glass rounded-xl px-6 py-10 text-center">
       <p className="text-base font-semibold">{title}</p>
       <p className="mx-auto mt-1 max-w-xs text-sm text-slate-500">{body}</p>
       {action && <div className="mt-5 flex justify-center">{action}</div>}
@@ -119,7 +121,7 @@ function StudentForm() {
   };
 
   return (
-    <form onSubmit={submit} className="glass grid gap-4 rounded-3xl p-4">
+    <form onSubmit={submit} className="glass grid gap-4 rounded-xl p-4">
       <p className="flex items-start gap-3 rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">
         <Icon name="sparkle" className="mt-0.5 size-5 shrink-0" />
         <span>
@@ -158,7 +160,7 @@ function StudentForm() {
 }
 
 function RecruiterForm() {
-  const [drive, setDrive] = useState(EMPTY_DRIVE);
+  const [drive, setDrive] = useState(freshDrive);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result>(null);
@@ -177,7 +179,7 @@ function RecruiterForm() {
     const r = await send(form);
     setBusy(false);
     if (r?.tone === "ok") {
-      setDrive(EMPTY_DRIVE);
+      setDrive(freshDrive());
       return setResult({ tone: "ok", text: "Thank you. We will confirm with you by email, then publish it as a Direct Company walk-in." });
     }
     setResult(r);
@@ -191,7 +193,7 @@ function RecruiterForm() {
   );
 
   return (
-    <form onSubmit={submit} className="glass grid gap-3 rounded-3xl p-4">
+    <form onSubmit={submit} className="glass grid gap-3 rounded-xl p-4">
       <p className="flex items-start gap-3 rounded-2xl bg-royal/10 p-3 text-sm text-slate-700">
         <Icon name="shield" className="mt-0.5 size-5 shrink-0 text-royal" />
         <span>Drives posted from an official company email are reviewed and listed as <strong className="font-semibold">Direct Company</strong>.</span>
@@ -211,7 +213,7 @@ function RecruiterForm() {
       <label className="block">
         <span className="mb-1.5 block text-sm font-medium text-slate-600">Area</span>
         <select value={drive.area} onChange={(e) => set({ area: e.target.value })} className={inputCls}>
-          {AREAS.map((a) => (
+          {FEATURED_AREAS[activeCityKey()].map((a) => (
             <option key={a}>{a}</option>
           ))}
         </select>

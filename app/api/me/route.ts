@@ -5,6 +5,8 @@ import { ResumeSchema } from "@/lib/server/claude";
 import { db } from "@/lib/server/db";
 import { fail, readJson } from "@/lib/server/http";
 import { razorpayConfigured } from "@/lib/server/razorpay";
+import { settleReferral } from "@/lib/server/referrals";
+import { resumeReady } from "@/lib/referral";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,7 +49,15 @@ export async function PUT(request: Request) {
 
   try {
     await saveState(db(), user.id, { resume, state: { saved, statuses, areas }, skills, areas, name: resume.name.trim() || null });
-    return Response.json({ ok: true });
+    // An invited user who now has a real resume: pay out the referral (once; the statement is a no-op afterwards).
+    let referral: "rewarded" | "capped" | null = null;
+    if (resumeReady(resume)) {
+      referral = await settleReferral(db(), user.id).catch((error) => {
+        console.error("Referral payout failed", error);
+        return null;
+      });
+    }
+    return Response.json({ ok: true, referralBonus: referral !== null });
   } catch (error) {
     console.error("State sync failed", error);
     return fail(500, "internal_error", "Could not save your data.");

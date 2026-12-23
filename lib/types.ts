@@ -7,8 +7,16 @@ export type Walkin = {
   venue: string;
   lat: number;
   lng: number;
-  /** Days from today (0 = today). Keeps listings relative so they never go stale. */
+  /**
+   * Days from today (0 = today). Keeps listings relative so they never go stale.
+   * For a multi-day drive: the first day in the raw listing (it can be negative while
+   * the drive is running), and the day this user attends once resolved by useWalkins().
+   */
   dayOffset: number;
+  /** Consecutive days the drive runs (1 to 3). Left out for a single-day drive. */
+  days?: number;
+  /** Set when a multi-day drive is resolved: the offset of its first day. */
+  startOffset?: number;
   /** 24h "HH:MM" */
   start: string;
   end: string;
@@ -26,9 +34,56 @@ export type Walkin = {
   verified: boolean;
   /** Last known crowd status at the venue (only meaningful on the day). */
   crowd: CrowdStatus;
+  /** Selection rounds in order, e.g. ["JAM", "Aptitude", "HR"]. */
+  rounds: string[];
+  /** Left out when the listing does not say. */
+  shift?: ShiftType;
+  /** Employer provides pick-up and drop. */
+  cab?: boolean;
+  /** No service agreement or bond. */
+  noBond?: boolean;
+  /** HR contact name to ask for at the gate. */
+  hr: string;
+  /** Reference the gate desk can look the drive up by. */
+  ref: string;
+  /** Floor or desk to report to. */
+  floor: string;
+  /** Fee or scam reports from other users. */
+  reports: number;
+  /**
+   * Pasted in by this user from a post found elsewhere; not checked by Valky.
+   * "shared": also in Valky's community listings. "private": only on this phone.
+   */
+  community?: "shared" | "private";
 };
 
-export type RoleType = "it" | "nonit" | "voice" | "finance";
+export type ShiftType = "day" | "rotational" | "night";
+
+/** Everything needed at the gate, saved on the device for use with no network. */
+export type GatePass = {
+  id: string;
+  ref: string;
+  company: string;
+  role: string;
+  hr: string;
+  floor: string;
+  landmark: string;
+  venue: string;
+  /** Calendar date of the drive, YYYY-MM-DD. */
+  date: string;
+  start: string;
+  end: string;
+  documents: string[];
+  savedAt: string;
+};
+
+export type ExpenseKind = "travel" | "print" | "food";
+export type Expense = { id: string; kind: ExpenseKind; amount: number; at: string };
+
+/** Company name -> the drive the user attended there and when (ISO date). */
+export type AttendedHistory = Record<string, { walkinId: string; at: string }>;
+
+export type RoleType = "it" | "nonit" | "voice" | "finance" | "core";
 export type CrowdStatus = "active" | "heavy" | "closed";
 export type CheckIn = { status: CrowdStatus; day: string };
 

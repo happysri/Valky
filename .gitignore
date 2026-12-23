@@ -16,3 +16,15 @@ __pycache__/
 .venv/
 
 .DS_Store
+
+# Local development database (npm run db:local)
+.local-db/
+.local-db-logins.txt
+
+# Reel studio: rendered videos and per-run audio (see also marketing-bot/.gitignore)
+marketing-bot/output/
+marketing-bot/assets/generated/
+marketing-bot/Exports/*.mp4
+
+# Copied from pdfjs-dist by the postinstall script
+public/pdf.worker.min.mjs
