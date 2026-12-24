@@ -25,7 +25,7 @@ export type Notice = {
   /** Unique per drive, kind and date, so nothing is delivered twice. */
   key: string;
   walkinId: string;
-  kind: ReminderKind | "filled" | "followup";
+  kind: ReminderKind | "filled" | "followup" | "leave";
   title: string;
   body: string;
   links: { label: string; href: string }[];
@@ -100,7 +100,8 @@ export function dueNotices(plan: Walkin[], prefs: ReminderPrefs, delivered: Noti
   const out: Notice[] = [];
   for (const w of plan) {
     for (const kind of REMINDER_KINDS) {
-      if (!prefs[w.id]?.[kind]) continue;
+      // On unless the student switched it off for this drive.
+      if (prefs[w.id]?.[kind] === false) continue;
       const { from, until } = reminderWindow(w, kind, now);
       if (!(from < until) || now < from || now >= until) continue;
       const notice = noticeFor(w, kind, now);
@@ -108,6 +109,35 @@ export function dueNotices(plan: Walkin[], prefs: ReminderPrefs, delivered: Noti
     }
   }
   return out;
+}
+
+/** How long before the leave-by time the "time to leave" alert fires. */
+export const LEAVE_LEAD_MIN = 15;
+
+/**
+ * "Time to leave" for today's first drive: fires a little before the leave-by time the
+ * scheduler worked out, and stops being useful once the reporting time has passed.
+ */
+export function leaveNotice(first: Walkin, leaveMin: number, detail: string, delivered: Notice[], now: Date): Notice | null {
+  const key = `${first.id}|leave|${dayStamp(now)}`;
+  if (delivered.some((n) => n.key === key)) return null;
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const [h, m] = first.start.split(":").map(Number);
+  if (nowMin < leaveMin - LEAVE_LEAD_MIN || nowMin >= h * 60 + m) return null;
+  const hhmm = `${pad(Math.floor(leaveMin / 60))}:${pad(leaveMin % 60)}`;
+  return {
+    key,
+    walkinId: first.id,
+    kind: "leave",
+    title: nowMin >= leaveMin ? `Leave now for ${first.company}` : `Leave by ${time12(hhmm)} for ${first.company}`,
+    body: `${detail}. Reporting time ${time12(first.start)} at ${first.landmark || first.area}.`,
+    links: [
+      { label: "Open route", href: "/route" },
+      { label: "Gate pass", href: "/gatepass" },
+    ],
+    at: now.toISOString(),
+    read: false,
+  };
 }
 
 /** Newest first, without entries too old to matter. */

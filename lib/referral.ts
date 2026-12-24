@@ -12,6 +12,9 @@ export const REFERRAL_TOTAL_CAP = 20;
 export const INVITE_TEXT = "Stop checking 10 WhatsApp groups! Check today's verified walk-ins + Metro/Auto fare saver + free AI resume check on Valky.";
 
 /** The address printed on posters and sent in invites. Set NEXT_PUBLIC_SITE_URL in production. */
+/** A development or private-network address, which must never be shown to a user as the app's link. */
+export const isLocalOrigin = (origin: string) => /^https?:\/\/(localhost|127\.|0\.0\.0\.0|10\.|192\.168\.|\[::1\])/i.test(origin);
+
 export function siteOrigin() {
   const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "");
   return configured || (typeof window === "undefined" ? "" : window.location.origin);

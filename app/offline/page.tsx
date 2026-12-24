@@ -5,9 +5,9 @@ export const metadata: Metadata = { title: "Offline" };
 
 export default function OfflinePage() {
   return (
-    <div className="glass mx-auto mt-10 max-w-md rounded-xl px-6 py-10 text-center">
+    <div className="card mx-auto mt-10 max-w-md rounded-xl px-6 py-10 text-center">
       <h1 className="text-xl font-bold">You are offline</h1>
-      <p className="mt-2 text-sm text-slate-500">
+      <p className="mt-2 text-sm text-slate-600">
         Your saved route and resume are stored on this device and still available.
       </p>
       <div className="mt-6 flex justify-center gap-2">

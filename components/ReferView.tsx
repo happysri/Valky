@@ -2,13 +2,12 @@
 
 import { useT } from "@/lib/i18n";
 import { ReferCard } from "./Refer";
-import { PageHeader } from "./ui";
 
 export function ReferView() {
   const t = useT();
   return (
     <>
-      <PageHeader title={t("Refer & Earn")} subtitle="Your link, a WhatsApp invite and a PG notice-board poster." />
+      <h1 className="sr-only">{t("Refer & Earn")}</h1>
       <ReferCard />
     </>
   );

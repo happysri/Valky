@@ -1,36 +1,29 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/server/db";
 import { IngestBodySchema, ingestWalkins } from "@/lib/server/ingest";
+import { ingestKeyError } from "@/lib/server/ingestkey";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MAX_BODY_BYTES = 512 * 1024;
+// Room for 200 drives with the post each one came from.
+const MAX_BODY_BYTES = 2 * 1024 * 1024;
 
 const fail = (status: number, code: string, message: string) => Response.json({ code, message }, { status });
-
-/** Constant-time comparison; hashing first means lengths never leak either. */
-function sameSecret(a: string, b: string) {
-  const digest = (s: string) => createHash("sha256").update(s).digest();
-  return timingSafeEqual(digest(a), digest(b));
-}
 
 /**
  * POST /api/ingest-walkins
  * Authorization: Bearer <INGEST_API_KEY>
- * Body: { "source": "telegram:hyd_walkins", "items": [ { company, role, date, area, startTime, ... } ] }
+ * Body: { "source": "telegram:hyd_walkins", "items": [ { company, role, date, area, startTime, sourceText?, ... } ] }
+ *
+ * Nothing sent here is published. Each drive is saved as 'pending' for the admin queue, or
+ * 'quarantined' when it mentions a fee, deposit or training charge.
  */
 export async function POST(request: Request) {
-  const secret = process.env.INGEST_API_KEY;
-  // Fail closed: with no key configured the endpoint accepts nothing.
-  if (!secret || !process.env.DATABASE_URL) return fail(503, "not_configured", "Ingestion is not configured.");
-
-  const header = request.headers.get("authorization") ?? "";
-  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-  if (!token || !sameSecret(token, secret)) return fail(401, "unauthorized", "Missing or invalid API key.");
+  const denied = ingestKeyError(request);
+  if (denied) return denied;
 
   const raw = await request.text();
-  if (Buffer.byteLength(raw) > MAX_BODY_BYTES) return fail(413, "too_large", "Body exceeds 512 KB.");
+  if (Buffer.byteLength(raw) > MAX_BODY_BYTES) return fail(413, "too_large", "Body exceeds 2 MB.");
 
   let json: unknown;
   try {

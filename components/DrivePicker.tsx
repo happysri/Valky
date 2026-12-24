@@ -33,7 +33,7 @@ export function DrivePicker({ pick, label = "Drive" }: { pick: ReturnType<typeof
   );
   return (
     <label className="mb-3 block">
-      <span className="mb-1 block text-xs font-semibold text-slate-500">{label}</span>
+      <span className="mb-1 block text-xs font-semibold text-slate-600">{label}</span>
       <select
         aria-label={label}
         value={pick.walkin?.id ?? ""}

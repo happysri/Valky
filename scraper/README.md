@@ -3,8 +3,11 @@
 Every 2 hours, GitHub Actions runs `auto_ingest.py`. It reads new posts from the
 Telegram channels and RSS feeds you list, asks Gemini to pull out the walk-in
 drives, drops anything that asks candidates for money, and sends the rest to
-Valky's `/api/ingest-walkins` endpoint. Drives arrive **unverified**; Valky
-ignores ones it already has (same company, date and area).
+Valky's `/api/ingest-walkins` endpoint. Drives arrive as **pending**: students
+see one only after you approve it at `/admin/queue`. Anything that mentions a
+registration fee, deposit or training charge is quarantined there instead. Valky
+ignores drives it already has (same company, date and area), and a post it has
+read before is not sent to Gemini again.
 
 ## Setup (about 2 minutes)
 

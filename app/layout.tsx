@@ -18,16 +18,21 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F4F7FB",
+  themeColor: "#F8FAFC",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
 };
 
+/** Runs before paint: whether this device has already been through the welcome screens. */
+const BOOT = `try{if(localStorage.getItem("valky.onboarded")==="true")document.documentElement.classList.add("ob")}catch(e){}`;
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${jakarta.variable}`}>
+    // The script below adds a class to <html> before the first paint, so React must not treat them as a mismatch.
+    <html lang="en" className={`${inter.variable} ${jakarta.variable}`} suppressHydrationWarning>
       <body className="font-sans text-ink">
+        <script dangerouslySetInnerHTML={{ __html: BOOT }} />
         <AppShell>{children}</AppShell>
         <ServiceWorker />
       </body>

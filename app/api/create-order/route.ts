@@ -1,3 +1,4 @@
+import { isPhoneIdentity } from "@/lib/identity";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { recordOrder } from "@/lib/server/accounts";
@@ -31,7 +32,8 @@ export async function POST(request: Request) {
       currency: "INR",
       keyId: process.env.RAZORPAY_KEY_ID,
       description: PLANS[plan].label,
-      email: user.email,
+      // A mobile-number account has no email to prefill at checkout.
+      email: isPhoneIdentity(user.email) ? undefined : user.email,
     });
   } catch (error) {
     console.error("Order creation failed", error);

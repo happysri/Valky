@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { WALKINS } from "@/lib/data";
 import { DRIVE_KEY_RE, filledAlert } from "@/lib/feedback";
 import { MAX_ACCURACY_M, NEAR_KM, REPORTS_NEEDED, WINDOW_MIN, gateReportable, toStatus } from "@/lib/gate";
 import { straightKm } from "@/lib/geo";
@@ -7,6 +6,7 @@ import { dayCount, dayNumberAt, isMultiDay, lastOffset, runsOn } from "@/lib/mul
 import { loadDayTallies } from "@/lib/server/feedback";
 import { requireUser } from "@/lib/server/auth";
 import { backendConfigured, db } from "@/lib/server/db";
+import { listedDrives } from "@/lib/server/feed";
 import { loadGates, reportClosed, reportOpen } from "@/lib/server/gate";
 import { fail, rateLimited, readJson } from "@/lib/server/http";
 
@@ -25,6 +25,7 @@ const indiaTime = () => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolka
 
 /** Only today's listed drives can carry an alert. */
 async function publicStatus() {
+  const WALKINS = await listedDrives();
   const status = toStatus(await loadGates(db()));
   const today = new Set(WALKINS.filter((w) => runsOn(w, 0)).map((w) => w.id));
   for (const part of [status.alerts, status.cleared]) for (const id of Object.keys(part)) if (!today.has(id)) delete part[id];
@@ -64,7 +65,7 @@ export async function POST(request: Request) {
   if (!body.success) return fail(400, "bad_request", "The report is malformed.");
   const { kind, lat, lng, accuracy } = body.data;
 
-  const walkin = WALKINS.find((w) => w.id === body.data.drive);
+  const walkin = (await listedDrives()).find((w) => w.id === body.data.drive);
   if (!walkin) return fail(404, "unknown_drive", "This drive is not listed.");
   if (!gateReportable(walkin, indiaTime())) {
     return fail(409, "not_active", "Gate reports are only taken while a drive is running today.");

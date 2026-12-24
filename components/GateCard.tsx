@@ -54,7 +54,7 @@ export function GateView({ walkin: w, onClose }: { walkin: Walkin; onClose: () =
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={`60-second gate view: ${w.company}`} className="fixed inset-0 z-[70] overflow-y-auto bg-mist print:hidden">
       <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))]">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">60-Sec Gate View</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">60-Sec Gate View</p>
         <h2 className="mt-1 text-2xl font-bold leading-tight tracking-tight">{w.company}</h2>
 
         <dl className="mt-5 grid gap-5">
@@ -94,7 +94,7 @@ export function GateView({ walkin: w, onClose }: { walkin: Walkin; onClose: () =
             <dt className={label}>Expected CTC</dt>
             <dd className="mt-1 text-[17px] leading-snug">
               <strong className="text-xl font-bold">{ctcLabel(range)}</strong>
-              <span className="block text-sm text-slate-500">
+              <span className="block text-sm text-slate-600">
                 {stated ? `Listing states ${stated}. ` : ""}Typical for {range.basis} freshers; an estimate.
               </span>
             </dd>

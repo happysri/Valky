@@ -4,6 +4,8 @@
  */
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
+/** Google's endpoint. Overridden only by the test suite, which points it at a local stand-in. */
+const BASE = (process.env.GEMINI_API_BASE || "https://generativelanguage.googleapis.com").replace(/\/+$/, "");
 
 const RESPONSE_SCHEMA = {
   type: "ARRAY",
@@ -55,7 +57,7 @@ export function geminiConfigured() {
 }
 
 export async function parseWalkinMessages(text: string): Promise<unknown[]> {
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`, {
+  const res = await fetch(`${BASE}/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY! },
     body: JSON.stringify({
@@ -121,7 +123,7 @@ export async function extractWalkin(text: string, image?: PostImage): Promise<Re
   const parts: unknown[] = [];
   if (image) parts.push({ inlineData: { mimeType: image.mimeType, data: image.data } });
   parts.push({ text: text || "Read the walk-in drive from this poster." });
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`, {
+  const res = await fetch(`${BASE}/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY! },
     body: JSON.stringify({

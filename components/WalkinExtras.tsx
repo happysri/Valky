@@ -91,33 +91,33 @@ export function GatePassModal({ pass, onClose, onRemove }: { pass: GatePass; onC
     <Modal title="Gate Pass" onClose={onClose}>
       <div className="rounded-xl border border-royal/20 bg-white p-4">
         <p className="text-lg font-bold leading-snug">{pass.company}</p>
-        <p className="text-sm text-slate-500">{pass.role}</p>
+        <p className="text-sm text-slate-600">{pass.role}</p>
         <p className="mt-2 text-sm font-semibold text-royal">
           {longDate(pass.date)} · {time12(pass.start)} – {time12(pass.end)}
         </p>
         <dl className="mt-3 grid gap-2 border-t border-dashed border-slate-200 pt-3 text-sm">
           {rows.map(([label, value]) => (
             <div key={label} className="grid grid-cols-[5.5rem_1fr] gap-2">
-              <dt className="text-slate-500">{label}</dt>
+              <dt className="text-slate-600">{label}</dt>
               <dd className={`font-medium ${label === "Walk-in ID" ? "font-mono tracking-wide" : ""}`}>{value}</dd>
             </div>
           ))}
         </dl>
-        <p className="mt-3 border-t border-dashed border-slate-200 pt-3 text-xs font-semibold uppercase tracking-wide text-slate-400">Carry</p>
+        <p className="mt-3 border-t border-dashed border-slate-200 pt-3 text-xs font-semibold uppercase tracking-wide text-slate-600">Carry</p>
         <ul className="mt-1.5 grid gap-1 text-sm">
           {pass.documents.map((d) => (
             <li key={d} className="flex items-center gap-2">
-              <Icon name="check" className="size-4 shrink-0 text-emerald-600" />
+              <Icon name="check" className="size-4 shrink-0 text-verified-ink" />
               {d}
             </li>
           ))}
         </ul>
       </div>
-      <p className="mt-3 flex items-center gap-2 text-xs text-slate-500">
+      <p className="mt-3 flex items-center gap-2 text-xs text-slate-600">
         <Icon name="wifiOff" className="size-4 shrink-0" />
         Saved on this phone. Opens without internet.
       </p>
-      <button type="button" onClick={onRemove} className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-slate-500 hover:text-red-600">
+      <button type="button" onClick={onRemove} className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-slate-600 hover:text-red-600">
         Remove this gate pass
       </button>
     </Modal>
@@ -161,7 +161,7 @@ export function Pitch({ walkin: w }: { walkin: Walkin }) {
       });
       const data = (await res.json().catch(() => null)) as { pitch?: string; code?: string } | null;
       if (res.ok && data?.pitch) setAi(data.pitch);
-      else setNote(data?.code === "not_configured" ? "Live AI is not connected yet. This is the instant version." : "The AI could not write it just now. This is the instant version.");
+      else setNote(data?.code === "not_configured" ? "This is the instant version." : "The AI could not write it just now. This is the instant version.");
     } catch {
       setNote("Could not reach the AI. This is the instant version.");
     } finally {
@@ -179,11 +179,11 @@ export function Pitch({ walkin: w }: { walkin: Walkin }) {
   };
 
   return (
-    <div className="rounded-2xl bg-royal/5 p-4" aria-live="polite">
+    <div className="rounded-2xl bg-tint p-4" aria-live="polite">
       <p className="text-xs font-semibold uppercase tracking-wide text-royal">
         {ai ? "AI-polished" : "Instant"} · about {Math.round((pitch.split(/\s+/).length / 150) * 60)} seconds aloud
       </p>
-      <p className="mt-2 text-[15px] leading-relaxed">{pitch}</p>
+      <p translate="no" className="mt-2 text-[15px] leading-relaxed">{pitch}</p>
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button type="button" onClick={copy} className={btnGhost}>
           <Icon name={copied ? "check" : "copy"} className="size-4" />
@@ -195,7 +195,7 @@ export function Pitch({ walkin: w }: { walkin: Walkin }) {
         </button>
       </div>
       {!consent.granted && (
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-xs text-slate-600">
           AI polish sends your resume to the AI service, so it needs your consent in{" "}
           <Link href="/profile" className="font-semibold text-royal">
             Profile Settings
@@ -204,7 +204,7 @@ export function Pitch({ walkin: w }: { walkin: Walkin }) {
         </p>
       )}
       {note && <p className="mt-2 text-xs text-amber-800">{note}</p>}
-      <p className="mt-2 text-xs text-slate-500">Written only from your resume. Say it aloud twice before your turn.</p>
+      <p className="mt-2 text-xs text-slate-600">Written only from your resume. Say it aloud twice before your turn.</p>
       <div className="mt-2 border-t border-royal/10 pt-2">
         <FrameHelper kind="pitch" role={w.role} company={w.company} />
       </div>

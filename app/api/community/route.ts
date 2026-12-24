@@ -17,7 +17,8 @@ const indiaDay = (offset = 0) => new Intl.DateTimeFormat("en-CA", { timeZone: "A
 
 /**
  * POST { item, text? } : a signed-in user adds a drive they found elsewhere.
- * Saved unverified and tagged "community"; a new drive earns +1 credit (capped per day).
+ * Saved as 'pending' and tagged "community": it is listed for other students only after the
+ * admin approves it, and the +1 credit is paid then (capped per day).
  * Duplicates, fee posts and past or far-future dates are refused or earn nothing.
  */
 export async function POST(request: Request) {
@@ -44,14 +45,14 @@ export async function POST(request: Request) {
   }
   // Checked here as well as in the app: the app's check can be bypassed.
   if (asksForFee([text ?? "", item.company, item.role, item.landmark ?? "", item.venue ?? ""].join("\n"))) {
-    return fail(422, "fee_post", "This post asks candidates for money, so it cannot be added. Genuine walk-ins never charge a fee.");
+    return fail(422, "fee_post", "This post mentions a fee, deposit or training charge, so it cannot be added. Genuine walk-ins never charge candidates.");
   }
 
   try {
     const result = await addCommunityDrive(db(), user.id, item, text);
     if (result.status === "capped") return fail(429, "daily_cap", "You have reached today's limit for adding drives.");
     if (result.status === "duplicate") return Response.json({ ok: true, status: "duplicate", rewarded: false, credits: null });
-    return Response.json({ ok: true, status: "added", rewarded: result.rewarded, credits: result.credits });
+    return Response.json({ ok: true, status: "pending", rewarded: false, credits: null });
   } catch (error) {
     console.error("Community add failed", error);
     return fail(500, "internal_error", "Could not save this drive.");

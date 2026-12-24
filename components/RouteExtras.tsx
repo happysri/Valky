@@ -11,6 +11,7 @@ import { KEYS, useStored } from "@/lib/hooks";
 import { MISSED_ROUNDS, type MissedRound } from "@/lib/streams";
 import { NEARBY_KM, activeDrivesNear, isoDate } from "@/lib/survival";
 import { useWalkins } from "@/lib/walkins";
+import { freshCheckIn } from "@/lib/gate";
 import type { CheckIn, CrowdStatus, Walkin } from "@/lib/types";
 import { useGate } from "./Gate";
 import { Icon } from "./icons";
@@ -28,9 +29,9 @@ function SplitRows({ km, people }: { km: number; people: number }) {
     <dl className="grid grid-cols-2 gap-2">
       {rows.map(([label, total]) => (
         <div key={label} className="rounded-2xl bg-slate-50 p-3 text-center">
-          <dt className="text-xs font-semibold text-slate-500">{label} · ₹{total} total</dt>
+          <dt className="text-xs font-semibold text-slate-600">{label} · ₹{total} total</dt>
           <dd className="mt-0.5 text-xl font-bold text-royal">₹{splitEach(total, people)}</dd>
-          <dd className="text-[11px] text-slate-400">each, split {people} ways</dd>
+          <dd className="text-[11px] text-slate-600">each, split {people} ways</dd>
         </div>
       ))}
     </dl>
@@ -41,7 +42,7 @@ function PeopleToggle({ people, onChange }: { people: number; onChange: (n: numb
   return (
     <div role="group" aria-label="How many are sharing the ride" className="grid grid-cols-2 rounded-2xl bg-slate-200/50 p-1">
       {[2, 3].map((n) => (
-        <button key={n} type="button" aria-pressed={people === n} onClick={() => onChange(n)} className={`min-h-10 rounded-xl text-sm font-semibold transition ${people === n ? "bg-white text-ink shadow-sm" : "text-slate-500"}`}>
+        <button key={n} type="button" aria-pressed={people === n} onClick={() => onChange(n)} className={`min-h-10 rounded-xl text-sm font-semibold transition ${people === n ? "bg-white text-ink shadow-sm" : "text-slate-600"}`}>
           {n} friends
         </button>
       ))}
@@ -77,17 +78,17 @@ export function SplitShare({ stops, totalKm }: { stops: Walkin[]; totalKm: numbe
   };
 
   return (
-    <section aria-labelledby="split-heading" className="glass rounded-xl p-4">
+    <section aria-labelledby="split-heading" className="card rounded-xl p-4">
       <h2 id="split-heading" className="font-semibold">
         Split the ride
       </h2>
-      <p className="mt-0.5 text-sm text-slate-500">Going with roommates? One auto or cab for the whole route, split evenly.</p>
+      <p className="mt-0.5 text-sm text-slate-600">Going with roommates? One auto or cab for the whole route, split evenly.</p>
       <div className="mt-3 grid gap-2">
         <PeopleToggle people={people} onChange={(n) => (setPeople(n), setLink(null), setNote(null))} />
         {totalKm > 0 ? (
           <>
             <SplitRows km={totalKm} people={people} />
-            <p className="text-xs text-slate-400">For ≈ {formatKm(totalKm)} of road. Estimates without surge; agree the fare before you start.</p>
+            <p className="text-xs text-slate-600">For ≈ {formatKm(totalKm)} of road. Estimates without surge; agree the fare before you start.</p>
           </>
         ) : (
           <p className="rounded-2xl bg-slate-50 px-3 py-2.5 text-sm text-slate-600">Add your start location above to see the per-person cost.</p>
@@ -96,7 +97,7 @@ export function SplitShare({ stops, totalKm }: { stops: Walkin[]; totalKm: numbe
           <Icon name="navigate" className="size-4" />
           Share &amp; Split Fare with Roommate
         </button>
-        {shareable.length < stops.length && <p className="text-xs text-slate-500">Drives you pasted in stay on your phone, so they are not in the link.</p>}
+        {shareable.length < stops.length && <p className="text-xs text-slate-600">Drives you pasted in stay on your phone, so they are not in the link.</p>}
         {note && (
           <p role="status" className="text-xs font-medium text-emerald-700">
             {note}
@@ -139,13 +140,13 @@ export function SharedRoute({ saved, onAdd }: { saved: string[]; onAdd: (ids: st
   const stale = shared.date !== "" && shared.date !== isoDate(new Date());
 
   return (
-    <section aria-label="Shared route" className="glass mb-4 rounded-xl border-royal/25! p-4">
+    <section aria-label="Shared route" className="card mb-4 rounded-xl border-royal/25! p-4">
       <p className="text-xs font-semibold uppercase tracking-wide text-royal">A roommate shared their route</p>
       <p className="mt-1.5 text-[15px] font-medium leading-relaxed">
         {drives.map((w, i) => (
           <span key={w.id}>
-            {i > 0 && <span className="text-slate-400"> → </span>}
-            {w.company} <span className="text-slate-500">({time12(w.start)}, {w.area})</span>
+            {i > 0 && <span className="text-slate-600"> → </span>}
+            {w.company} <span className="text-slate-600">({time12(w.start)}, {w.area})</span>
           </span>
         ))}
       </p>
@@ -153,7 +154,7 @@ export function SharedRoute({ saved, onAdd }: { saved: string[]; onAdd: (ids: st
       {shared.km !== null && (
         <div className="mt-3">
           <SplitRows km={shared.km} people={shared.people} />
-          <p className="mt-1.5 text-xs text-slate-400">Their estimate for ≈ {formatKm(shared.km)} of road, without surge.</p>
+          <p className="mt-1.5 text-xs text-slate-600">Their estimate for ≈ {formatKm(shared.km)} of road, without surge.</p>
         </div>
       )}
       <div className="mt-3 grid grid-cols-2 gap-2">
@@ -197,10 +198,7 @@ export function RoundPivot({ origin, fromLabel, excludeId, saved, onAdd }: { ori
   const result = useMemo(() => {
     if (!picked || !round || !origin) return null;
     const today = picked.at.toDateString();
-    const crowdOf = (w: Walkin): CrowdStatus => {
-      const own = checkins[w.id];
-      return own && own.day === today ? own.status : w.crowd;
-    };
+    const crowdOf = (w: Walkin): CrowdStatus => freshCheckIn(checkins[w.id], today, picked.at.getTime())?.status ?? w.crowd;
     const open = activeDrivesNear(origin, walkins, picked.at, crowdOf, excludeId)
       .filter((x) => x.walkin.end > "12:00" && !gate.status.alerts[x.walkin.id] && !saved.includes(x.walkin.id))
       .map((x) => ({ ...x, sameRound: x.walkin.rounds.some((r) => round.matches.test(r)) }));
@@ -209,7 +207,7 @@ export function RoundPivot({ origin, fromLabel, excludeId, saved, onAdd }: { ori
   }, [picked, round, origin, walkins, checkins, gate.status, saved, excludeId]);
 
   return (
-    <section aria-label="Round 1 recovery" className="glass rounded-xl p-4">
+    <section aria-label="Round 1 recovery" className="card rounded-xl p-4">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={`${btnGhost} w-full`}>
         <Icon name="sparkle" className="size-4" />
         Didn&rsquo;t Clear Round 1? Pivot Now
@@ -217,7 +215,7 @@ export function RoundPivot({ origin, fromLabel, excludeId, saved, onAdd }: { ori
 
       {open && (
         <div className="mt-3" aria-live="polite">
-          <p className="mb-2 text-xs font-medium text-slate-500">Which round did you miss?</p>
+          <p className="mb-2 text-xs font-medium text-slate-600">Which round did you miss?</p>
           <div role="group" aria-label="Round missed" className="grid grid-cols-4 gap-1.5">
             {MISSED_ROUNDS.map((r) => (
               <button
@@ -234,7 +232,7 @@ export function RoundPivot({ origin, fromLabel, excludeId, saved, onAdd }: { ori
 
           {round && (
             <>
-              <div className="mt-3 rounded-2xl bg-royal/5 p-3">
+              <div className="mt-3 rounded-2xl bg-tint p-3">
                 <p className="text-xs font-semibold uppercase tracking-wide text-royal">60-second fix · {round.label}</p>
                 <ol className="mt-1.5 grid list-decimal gap-1 pl-5 text-sm leading-snug text-slate-700">
                   {round.tip.map((t) => (
@@ -249,13 +247,13 @@ export function RoundPivot({ origin, fromLabel, excludeId, saved, onAdd }: { ori
                 )}
               </div>
 
-              <p className="mb-1.5 mt-3 text-xs font-medium text-slate-500">Nearest walk-in still open this afternoon</p>
+              <p className="mb-1.5 mt-3 text-xs font-medium text-slate-600">Nearest walk-in still open this afternoon</p>
               {!origin || !result ? (
                 <p className="rounded-2xl bg-slate-50 px-3 py-2.5 text-sm text-slate-600">Tap &ldquo;Start from my location&rdquo; above so Valky knows where to search from.</p>
               ) : result.best ? (
                 <div className="rounded-2xl border border-royal/25 bg-white p-3">
                   <p className="text-sm font-semibold">{result.best.walkin.company}</p>
-                  <p className="text-xs text-slate-500">{result.best.walkin.role}</p>
+                  <p className="text-xs text-slate-600">{result.best.walkin.role}</p>
                   <p className="mt-1 text-xs text-slate-600">
                     <span className="font-semibold text-ink">≈ {formatKm(result.best.km)}</span> from {fromLabel} · open till {time12(result.best.walkin.end)} · {result.best.walkin.area}
                   </p>

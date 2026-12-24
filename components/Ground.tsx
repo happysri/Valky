@@ -8,7 +8,8 @@ import { calendarDay, relativeDay, time12 } from "@/lib/format";
 import { FRAME_MAX, FRAME_STARTERS, type FrameKind } from "@/lib/frame";
 import { formatKm } from "@/lib/geo";
 import { OFFER_CHECKS, ctcLabel, ctcRange, ctcScript, expectedReturn, lateReturn, safeStatusText, statedSalary, whatsappUrl } from "@/lib/ground";
-import { EMPTY_IDS, KEYS, toggle, useConsent, useHydrated, useOnline, useStored } from "@/lib/hooks";
+import { matchPhrases, type Phrase } from "@/lib/coach";
+import { EMPTY_IDS, KEYS, readStored, toggle, useConsent, useHydrated, useOnline, useStored } from "@/lib/hooks";
 import { arrivals, arrivalByKey, nearestMetro, nearestTransit } from "@/lib/hubs";
 import type { Walkin } from "@/lib/types";
 import { Icon } from "./icons";
@@ -73,7 +74,7 @@ export function useSaver() {
 }
 
 export function SaverToggle({ saver, compact = false }: { saver: ReturnType<typeof useSaver>; compact?: boolean }) {
-  const label = saver.active ? "Turn off battery saver" : "Turn on battery saver";
+  const label = saver.active ? "Turn off Dark / Battery Saver" : "Turn on Dark / Battery Saver";
   if (compact) {
     return (
       <button
@@ -81,7 +82,7 @@ export function SaverToggle({ saver, compact = false }: { saver: ReturnType<type
         role="switch"
         aria-checked={saver.active}
         aria-label={label}
-        title="Battery saver"
+        title="Dark / Battery Saver"
         onClick={saver.toggle}
         className="flex size-10 shrink-0 items-center justify-center rounded-full border border-line bg-white text-slate-600"
       >
@@ -92,7 +93,7 @@ export function SaverToggle({ saver, compact = false }: { saver: ReturnType<type
   return (
     <button type="button" role="switch" aria-checked={saver.active} onClick={saver.toggle} className={`${btnGhost} w-full`}>
       <Icon name="battery" className="size-4" />
-      Battery saver{saver.level !== null ? ` · ${saver.level}%` : ""}
+      Dark / Battery Saver{saver.level !== null ? ` · ${saver.level}%` : ""}
     </button>
   );
 }
@@ -129,6 +130,7 @@ export function FrameHelper({
   const [note, setNote] = useState<string | null>(null);
   const [starters, setStarters] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [phrases, setPhrases] = useState<Phrase[] | null>(null);
 
   if (!open) {
     return (
@@ -139,14 +141,21 @@ export function FrameHelper({
     );
   }
 
+  /** The phrase book: works on the phone, sends nothing anywhere. */
+  const lookUp = (why?: string) => {
+    const found = matchPhrases(text);
+    setResult(null);
+    setPhrases(found);
+    setStarters(found.length === 0);
+    setNote(found.length ? (why ?? null) : `${why ? `${why} ` : ""}No ready sentence matches that yet. Build your answer with these starters:`);
+  };
+
   const frame = async () => {
     setNote(null);
     setResult(null);
     setStarters(false);
-    if (!online) {
-      setStarters(true);
-      return setNote("You are offline, so Valky cannot translate right now. Build your answer with these starters:");
-    }
+    setPhrases(null);
+    if (!online) return lookUp("You are offline, so these come from the phrase book on your phone.");
     setBusy(true);
     try {
       const res = await fetch("/api/frame", {
@@ -159,10 +168,7 @@ export function FrameHelper({
         if (data.english) return setResult({ english: data.english, tip: data.tip ?? "" });
         return setNote(data.tip || "Valky could not turn that into an answer. Type what you want to tell the interviewer.");
       }
-      if (data?.code === "not_configured") {
-        setStarters(true);
-        return setNote("The AI helper is not connected on this server yet, so it cannot translate. Build your answer with these starters:");
-      }
+      if (data?.code === "not_configured") return lookUp("These come from the phrase book on your phone.");
       setNote(data?.message ?? "Could not frame it just now. Please try again.");
     } catch {
       setNote("Could not reach the server. Check your connection.");
@@ -189,7 +195,7 @@ export function FrameHelper({
           <Icon name="sparkle" className="size-4 text-royal" />
           Help me frame in simple English
         </span>
-        <span className="mt-0.5 block text-xs text-slate-500">Type your thought in Telugu or Tenglish. Valky turns it into short, easy-to-say English.</span>
+        <span className="mt-0.5 block text-xs text-slate-600">Type your thought in Telugu, Tenglish or rough English. Valky gives you short, easy-to-say interview English.</span>
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value.slice(0, FRAME_MAX))}
@@ -201,13 +207,19 @@ export function FrameHelper({
         />
       </label>
 
-      {consent.granted ? (
-        <button type="button" onClick={() => void frame()} disabled={busy || text.trim().length < 3} className={`${btnPrimary} mt-2 w-full`}>
-          {busy ? "Framing…" : "Frame it in English"}
+      <div className={`mt-2 grid gap-2 ${consent.granted ? "grid-cols-2" : "grid-cols-1"}`}>
+        <button type="button" onClick={() => lookUp()} disabled={text.trim().length < 3} data-testid="phrase-find" className={`${consent.granted ? btnGhost : btnPrimary} w-full`}>
+          Ready sentences
         </button>
-      ) : (
-        <p className="mt-2 text-xs text-slate-500">
-          This sends what you type to the AI service, so it needs your consent in{" "}
+        {consent.granted && (
+          <button type="button" onClick={() => void frame()} disabled={busy || text.trim().length < 3} className={`${btnPrimary} w-full`}>
+            {busy ? "Framing…" : "Frame it with AI"}
+          </button>
+        )}
+      </div>
+      {!consent.granted && (
+        <p className="mt-2 text-xs text-slate-600">
+          Ready sentences work on your phone. A full AI rewrite sends what you type to the AI service, so it needs your consent in{" "}
           <Link href="/profile" className="font-semibold text-royal">
             Profile Settings
           </Link>
@@ -220,8 +232,25 @@ export function FrameHelper({
           {note}
         </p>
       )}
+      {phrases && phrases.length > 0 && (
+        <ul data-testid="phrases" aria-live="polite" className="mt-2 grid gap-2">
+          {phrases.map((p) => (
+            <li key={p.when} className="rounded-2xl bg-tint p-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-royal">{p.when}</p>
+              <p translate="no" className="mt-1 text-[15px] leading-relaxed">{p.say}</p>
+              {onUse && (
+                <button type="button" onClick={() => onUse(p.say)} className="mt-1.5 inline-flex min-h-9 items-center gap-1 text-[13px] font-semibold text-royal">
+                  <Icon name="check" className="size-4" />
+                  Use as my answer
+                </button>
+              )}
+            </li>
+          ))}
+          <li className="text-xs text-slate-600">Fill each blank with your own details, then say it aloud twice.</li>
+        </ul>
+      )}
       {starters && (
-        <ol className="mt-1.5 grid list-decimal gap-1 pl-5 text-sm text-slate-700">
+        <ol translate="no" className="mt-1.5 grid list-decimal gap-1 pl-5 text-sm text-slate-700">
           {FRAME_STARTERS[kind].map((s) => (
             <li key={s}>{s}</li>
           ))}
@@ -229,9 +258,9 @@ export function FrameHelper({
       )}
 
       {result && (
-        <div className="mt-3 rounded-2xl bg-royal/5 p-3" aria-live="polite">
+        <div className="mt-3 rounded-2xl bg-tint p-3" aria-live="polite">
           <p className="text-xs font-semibold uppercase tracking-wide text-royal">Say it like this</p>
-          <p className="mt-1.5 text-[15px] leading-relaxed">{result.english}</p>
+          <p translate="no" className="mt-1.5 text-[15px] leading-relaxed">{result.english}</p>
           {result.tip && <p className="mt-2 text-xs text-slate-600">Tip: {result.tip}</p>}
           <div className={`mt-3 grid gap-2 ${onUse ? "grid-cols-2" : "grid-cols-1"}`}>
             <button type="button" onClick={copy} className={`${btnGhost} min-h-10`}>
@@ -245,7 +274,7 @@ export function FrameHelper({
               </button>
             )}
           </div>
-          <p className="mt-2 text-xs text-slate-500">Written only from what you typed. Read it aloud twice; change any word that feels hard to say.</p>
+          <p className="mt-2 text-xs text-slate-600">Written only from what you typed. Read it aloud twice; change any word that feels hard to say.</p>
         </div>
       )}
     </div>
@@ -258,9 +287,9 @@ export function FrameHelper({
 export function HubLine({ walkin: w }: { walkin: Walkin }) {
   const near = nearestTransit(w);
   return (
-    <>
+    <span>
       ≈ {formatKm(near.km)} to {near.hub.name}
-    </>
+    </span>
   );
 }
 
@@ -291,12 +320,12 @@ export function SafetyBlock({ walkin: w }: { walkin: Walkin }) {
   return (
     <section aria-label="Safety and travel" className="mt-4 rounded-2xl bg-slate-50 p-3">
       <h3 className="flex items-center gap-2 text-sm font-semibold">
-        <Icon name="shield" className="size-4 text-slate-400" />
+        <Icon name="shield" className="size-4 text-slate-600" />
         Safety &amp; Travel
       </h3>
       <ul className="mt-2 grid gap-1 text-sm text-slate-700">
         <li>
-          <HubLine walkin={w} /> <span className="text-slate-400">(estimate)</span>
+          <HubLine walkin={w} /> <span className="text-slate-600">(estimate)</span>
         </li>
         <li>
           {w.cab
@@ -308,7 +337,7 @@ export function SafetyBlock({ walkin: w }: { walkin: Walkin }) {
         {late && <li className="text-amber-800">Evening or shift role: ask about shift timings, cab drop times and whether women staff are dropped home first or last.</li>}
       </ul>
       <SafeShareButton walkin={w} className={`${btnGhost} mt-3 w-full`} />
-      <p className="mt-2 text-xs text-slate-500">
+      <p className="mt-2 text-xs text-slate-600">
         Sends the company, landmark and an expected return time{hydrated ? ` of about ${time12(expectedReturn(w, home))}` : ""} to a contact you choose in WhatsApp.
         {!home && " Pick your PG area on the Walk-ins screen for a closer estimate."} It is a message, not live tracking.
       </p>
@@ -338,9 +367,9 @@ export function CtcCard({ walkin: w }: { walkin: Walkin }) {
   return (
     <section className="mt-4 rounded-2xl bg-slate-50">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex min-h-12 w-full items-center gap-2 px-3 text-left text-sm font-semibold">
-        <Icon name="wallet" className="size-4 shrink-0 text-slate-400" />
+        <Icon name="wallet" className="size-4 shrink-0 text-slate-600" />
         <span className="flex-1">Expected CTC: {ctcLabel(range)}</span>
-        <Icon name="chevron" className={`size-4 shrink-0 text-slate-400 transition ${open ? "rotate-180" : ""}`} />
+        <Icon name="chevron" className={`size-4 shrink-0 text-slate-600 transition ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
         <div className="grid gap-2.5 px-3 pb-3">
@@ -353,7 +382,7 @@ export function CtcCard({ walkin: w }: { walkin: Walkin }) {
               </>
             )}
           </p>
-          <div className="rounded-xl bg-royal/5 p-3">
+          <div className="rounded-xl bg-tint p-3">
             <p className="text-xs font-semibold uppercase tracking-wide text-royal">If they ask &ldquo;What are your salary expectations?&rdquo;</p>
             <p className="mt-1.5 text-[15px] leading-relaxed">{script}</p>
             <button type="button" onClick={copy} className={`${btnGhost} mt-2.5 min-h-10 w-full`}>
@@ -362,7 +391,7 @@ export function CtcCard({ walkin: w }: { walkin: Walkin }) {
             </button>
             {copyFailed && <p className="mt-1.5 text-xs text-amber-800">Could not copy. Press and hold the text to copy it.</p>}
           </div>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-600">
             A broad market estimate by Valky, not a figure from {w.company}. Offers vary with the company, your degree and the shift. Never pay anyone to get a
             higher package.
           </p>
@@ -379,9 +408,9 @@ export function ArrivalPicker({ value, onChange }: { value: string; onChange: (k
   const arrival = arrivalByKey(value);
   const metro = arrival ? nearestMetro(arrival) : null;
   return (
-    <section aria-label="Out-of-station arrival" className="glass rounded-xl p-4">
+    <section aria-label="Out-of-station arrival" className="card rounded-xl p-4">
       <h2 className="text-sm font-semibold">Arriving from out of station?</h2>
-      <p className="mt-0.5 text-xs text-slate-500">Start your route from the station you get down at.</p>
+      <p className="mt-0.5 text-xs text-slate-600">Start your route from the station you get down at.</p>
       <div role="group" aria-label="Arrival point" className="mt-2.5 flex flex-wrap gap-1.5">
         {arrivals().map((a) => (
           <Chip key={a.key} active={a.key === value} onClick={() => onChange(a.key === value ? "" : a.key)}>
@@ -407,7 +436,7 @@ export function ArrivalPicker({ value, onChange }: { value: string; onChange: (k
               );
             })}
           </ul>
-          <p className="mt-2 text-xs text-slate-500">General guidance. Counters, timings and charges change, so confirm at the enquiry desk. Keep valuables and certificates with you, not in the cloakroom.</p>
+          <p className="mt-2 text-xs text-slate-600">General guidance. Counters, timings and charges change, so confirm at the enquiry desk. Keep valuables and certificates with you, not in the cloakroom.</p>
         </div>
       )}
     </section>
@@ -421,7 +450,7 @@ export function OfferChecklist({ defaultOpen = false }: { defaultOpen?: boolean 
   const [open, setOpen] = useState<boolean | null>(null);
   const shown = open ?? defaultOpen;
   return (
-    <section aria-labelledby="offer-heading" className="glass rounded-xl p-4">
+    <section aria-labelledby="offer-heading" className="card rounded-xl p-4">
       <button type="button" onClick={() => setOpen(!shown)} aria-expanded={shown} className="flex w-full items-center gap-3 text-left">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
           <Icon name="shield" />
@@ -430,9 +459,9 @@ export function OfferChecklist({ defaultOpen = false }: { defaultOpen?: boolean 
           <span id="offer-heading" className="block font-semibold">
             Got Selected? Offer Safety Checklist
           </span>
-          <span className="block text-xs text-slate-500">Seven checks before you accept or sign anything.</span>
+          <span className="block text-xs text-slate-600">Seven checks before you accept or sign anything.</span>
         </span>
-        <Icon name="chevron" className={`size-4 shrink-0 text-slate-400 transition ${shown ? "rotate-180" : ""}`} />
+        <Icon name="chevron" className={`size-4 shrink-0 text-slate-600 transition ${shown ? "rotate-180" : ""}`} />
       </button>
       {shown && (
         <>
@@ -441,8 +470,8 @@ export function OfferChecklist({ defaultOpen = false }: { defaultOpen?: boolean 
               const checked = done.includes(c.key);
               return (
                 <li key={c.key}>
-                  <label className={`flex cursor-pointer items-start gap-3 rounded-2xl p-2.5 ${c.danger ? "bg-red-50/80" : "hover:bg-white"}`}>
-                    <input type="checkbox" checked={checked} onChange={() => setDone((d) => toggle(d, c.key))} className="mt-0.5 size-5 shrink-0 rounded-md accent-[#1E40AF]" />
+                  <label className={`flex cursor-pointer items-start gap-3 rounded-2xl p-2.5 ${c.danger ? "bg-red-50" : "hover:bg-white"}`}>
+                    <input type="checkbox" checked={checked} onChange={() => setDone((d) => toggle(d, c.key))} className="mt-0.5 size-5 shrink-0 rounded-md accent-[var(--color-royal)]" />
                     <span className="min-w-0">
                       <span className={`block text-sm font-semibold ${c.danger ? "text-red-800" : ""}`}>{c.title}</span>
                       <span className="block text-[13px] leading-snug text-slate-600">{c.detail}</span>
@@ -452,7 +481,7 @@ export function OfferChecklist({ defaultOpen = false }: { defaultOpen?: boolean 
               );
             })}
           </ul>
-          <p className="mt-2 text-xs text-slate-500">General guidance, not legal advice. If a company asks for originals or money, walk away and report the listing.</p>
+          <p className="mt-2 text-xs text-slate-600">General guidance, not legal advice. If a company asks for originals or money, walk away and report the listing.</p>
         </>
       )}
     </section>

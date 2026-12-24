@@ -256,3 +256,47 @@ CREATE INDEX IF NOT EXISTS referrals_referrer_idx ON referrals (referrer_id, sta
 -- resume_credits, payments, submissions, drive_feedback, gate_reports, community_adds and the
 -- referrals they made (a referral that invited them is kept without their id)
 -- (the drives they added stay listed, without a link to them).  DELETE FROM users WHERE id = $1;
+
+-- ---------------------------------------------------------------------------
+-- Moderation. Every scraped or community-pasted drive starts 'pending' and is shown to
+-- students only once the admin approves it (/admin/queue).
+--   pending      waiting for review
+--   approved     listed publicly; verified_at is when the admin last confirmed it
+--   rejected     refused or flagged as a scam; kept so the same post cannot come back
+--   quarantined  the post mentions a fee, deposit or training charge; never listed
+-- fee_flag stays true on any row whose text asked candidates for money.
+-- gate_cutoff is the last entry time the admin confirmed (defaults to end_time on approval).
+-- ---------------------------------------------------------------------------
+ALTER TABLE walkins ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'pending';
+ALTER TABLE walkins DROP CONSTRAINT IF EXISTS walkins_status_check;
+ALTER TABLE walkins ADD CONSTRAINT walkins_status_check CHECK (status IN ('pending', 'approved', 'rejected', 'quarantined'));
+ALTER TABLE walkins ADD COLUMN IF NOT EXISTS fee_flag boolean NOT NULL DEFAULT false;
+ALTER TABLE walkins ADD COLUMN IF NOT EXISTS parse_hash text;
+ALTER TABLE walkins ADD COLUMN IF NOT EXISTS source_text text;
+ALTER TABLE walkins ADD COLUMN IF NOT EXISTS verified_at timestamptz;
+ALTER TABLE walkins ADD COLUMN IF NOT EXISTS gate_cutoff time;
+ALTER TABLE walkins ADD COLUMN IF NOT EXISTS reviewed_at timestamptz;
+ALTER TABLE walkins ADD COLUMN IF NOT EXISTS review_note text;
+
+CREATE INDEX IF NOT EXISTS walkins_queue_idx ON walkins (status, created_at);
+
+-- AI parse cache. parse_hash is the SHA-256 of the normalised post (see lib/server/parsehash.ts).
+--   kind 'post': result holds the structured drive, returned again without calling the AI.
+--   kind 'seen': a post the scraper already sent through the AI (result is NULL).
+CREATE TABLE IF NOT EXISTS parse_cache (
+  parse_hash  text PRIMARY KEY CHECK (parse_hash ~ '^[0-9a-f]{64}$'),
+  kind        text NOT NULL CHECK (kind IN ('post', 'seen')),
+  result      jsonb,
+  hits        integer NOT NULL DEFAULT 0,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+-- Daily AI allowance. subject is 'u:<user id>' for a signed-in user, otherwise 'a:<keyed hash
+-- of the network address>' (the address itself is never stored). day is the India date.
+CREATE TABLE IF NOT EXISTS ai_usage (
+  subject  text NOT NULL,
+  kind     text NOT NULL CHECK (kind IN ('parse', 'review')),
+  day      date NOT NULL,
+  used     integer NOT NULL DEFAULT 0 CHECK (used >= 0),
+  PRIMARY KEY (subject, kind, day)
+);

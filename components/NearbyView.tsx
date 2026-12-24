@@ -59,31 +59,31 @@ export function NearbyView() {
         ]}
       />
       {places.length === 0 ? (
-        <p className="glass rounded-2xl p-4 text-sm text-slate-600">Nothing listed near {centreName ?? "here"} yet.</p>
+        <p className="card rounded-2xl p-4 text-sm text-slate-600">Nothing listed near {centreName ?? "here"} yet.</p>
       ) : (
         <ul className="grid gap-2" aria-label={kind === "print" ? "Print shops" : "Budget food"}>
           {places.map(({ place: p, km }) => (
             <li key={p.id}>
-              <a href={mapsPlaceUrl(p)} target="_blank" rel="noopener noreferrer" className="glass flex items-center gap-3 rounded-2xl p-3">
-                <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${kind === "print" ? "bg-blue-50 text-royal" : "bg-amber-50 text-amber-700"}`}>
+              <a href={mapsPlaceUrl(p)} target="_blank" rel="noopener noreferrer" className="card flex items-center gap-3 rounded-2xl p-3">
+                <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${kind === "print" ? "bg-tint text-royal" : "bg-amber-50 text-amber-700"}`}>
                   <Icon name={kind === "print" ? "printer" : "food"} className="size-5" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-bold">{p.name}</span>
-                  <span className="block truncate text-xs text-slate-500">
-                    {p.detail} · {p.hours}
+                  <span className="line-clamp-2 break-words text-sm font-bold">{p.name}</span>
+                  <span className="line-clamp-2 break-words text-xs text-slate-600">
+                    <span translate="no">{p.detail} · {p.hours}</span>
                   </span>
                 </span>
                 <span className="shrink-0 text-right tabular-nums">
                   <span className="block text-sm font-bold text-ink">₹{p.price}{kind === "print" ? "/pg" : ""}</span>
-                  <span className="block text-xs text-slate-500">≈ {formatKm(km)}</span>
+                  <span className="block text-xs text-slate-600">≈ {formatKm(km)}</span>
                 </span>
               </a>
             </li>
           ))}
         </ul>
       )}
-      <p className="mt-3 text-xs text-slate-400">
+      <p className="mt-3 text-xs text-slate-600">
         Distances from {centreName ?? "the venue"}. Sample places for this demo: check opening hours before you rely on them. {t("Carry 2 resume copies, a photo ID copy and 2 photos.")}
       </p>
     </>

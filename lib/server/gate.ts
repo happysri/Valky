@@ -20,7 +20,7 @@ export async function loadGates(db: Db): Promise<Record<string, DriveGate>> {
     kind: r.kind === "open" ? "open" : "closed",
     at: new Date(r.created_at as string).getTime(),
   }));
-  return computeGate(list);
+  return computeGate(list, Date.now());
 }
 
 export type ReportResult = "saved" | "repeat" | "capped";

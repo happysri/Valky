@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { ResumeSchema, TargetSchema, aiErrorResponse, fail, rateLimited } from "@/lib/server/claude";
+import { DAILY_LIMITS, refundQuota, subjectOf, takeQuota } from "@/lib/server/usage";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -49,6 +50,16 @@ export async function POST(request: Request) {
   if (!parsed.success) return fail(400, "bad_request", "The resume is too long or malformed.");
   if (rateLimited(request, "review", 10)) return fail(429, "rate_limited", "Too many reviews. Please try again in a while.");
 
+  // Each person gets DAILY_LIMITS.review AI reviews a day; a failed call is given back below.
+  const subject = subjectOf(request);
+  const quota = await takeQuota(subject, "review").catch((error) => {
+    console.error("Review: allowance check failed", error);
+    return { ok: false, used: DAILY_LIMITS.review, max: DAILY_LIMITS.review };
+  });
+  if (!quota.ok) {
+    return fail(429, "daily_limit", `You have used today's ${DAILY_LIMITS.review} AI resume reviews. They reset at midnight. The built-in ATS checks still work.`);
+  }
+
   try {
     // Resolves credentials from the environment (ANTHROPIC_API_KEY or an `ant auth login` profile).
     const client = new Anthropic();
@@ -63,17 +74,23 @@ export async function POST(request: Request) {
       output_config: { effort: "medium", format: zodOutputFormat(ReviewSchema) },
     });
 
-    if (response.stop_reason === "refusal") return fail(422, "refused", "The AI could not review this resume.");
-    const review = response.parsed_output;
-    if (!review) return fail(502, "bad_output", "The AI returned an unreadable review. Please try again.");
+    const review = response.stop_reason === "refusal" ? null : response.parsed_output;
+    if (!review) {
+      await refundQuota(subject, "review");
+      return response.stop_reason === "refusal"
+        ? fail(422, "refused", "The AI could not review this resume.")
+        : fail(502, "bad_output", "The AI returned an unreadable review. Please try again.");
+    }
 
     return Response.json({
       ...review,
       score: Math.max(0, Math.min(100, Math.round(review.score))),
       strengths: review.strengths.slice(0, 4),
       fixes: review.fixes.slice(0, 6),
+      limit: { used: quota.used, max: quota.max },
     });
   } catch (error) {
+    await refundQuota(subject, "review");
     return aiErrorResponse(error);
   }
 }

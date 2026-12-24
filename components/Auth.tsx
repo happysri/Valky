@@ -1,5 +1,6 @@
 "use client";
 
+import { parseIdentity } from "@/lib/identity";
 import { motion } from "framer-motion";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EMPTY_IDS, KEYS, STORE_EVENT, clearAllData, readStored, writeStored } from "@/lib/hooks";
@@ -199,7 +200,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
-        className="glass relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[2rem] border-b-0 bg-white/90! p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl"
+        className="card relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[2rem] border-b-0 bg-white! p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl"
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <h2 id="modal-title" className="text-xl font-bold tracking-tight">
@@ -231,7 +232,7 @@ function Segmented<T extends string>({ value, onChange, options, label }: { valu
           role="tab"
           aria-selected={value === v}
           onClick={() => onChange(v)}
-          className={`min-h-10 rounded-xl text-sm font-medium transition ${value === v ? "bg-white text-ink shadow-sm" : "text-slate-500"}`}
+          className={`min-h-10 rounded-xl text-sm font-medium transition ${value === v ? "bg-white text-ink shadow-sm" : "text-slate-600"}`}
         >
           {text}
         </button>
@@ -242,10 +243,10 @@ function Segmented<T extends string>({ value, onChange, options, label }: { valu
 
 /* ---------- Login / Signup ---------- */
 
-function AuthModal({ onClose }: { onClose: () => void }) {
+/** The sign-in / create-account form. One field takes a mobile number or an email address. */
+export function AuthForm({ onDone, initialMode = "login" }: { onDone: (mode: "login" | "signup") => void; initialMode?: "login" | "signup" }) {
   const auth = useAuth();
-  const [mode, setMode] = useState<"login" | "signup">("login");
-  const [method, setMethod] = useState<"email" | "phone">("email");
+  const [mode, setMode] = useState<"login" | "signup">(initialMode);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -257,6 +258,7 @@ function AuthModal({ onClose }: { onClose: () => void }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (!parseIdentity(email)) return setError("Enter a valid 10-digit mobile number or email address.");
     if (mode === "signup" && !consent) return setError("Please accept the privacy consent to create an account.");
     setBusy(true);
     try {
@@ -276,7 +278,7 @@ function AuthModal({ onClose }: { onClose: () => void }) {
         writeStored(KEYS.ref, "");
       }
       await auth.refresh();
-      onClose();
+      onDone(mode);
     } catch {
       setError("Could not reach the server. Check your connection.");
     } finally {
@@ -285,100 +287,95 @@ function AuthModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Modal title={mode === "login" ? "Welcome back" : "Create your account"} onClose={onClose}>
-      <div className="grid gap-3">
-        <Segmented
-          label="Sign in or create account"
-          value={mode}
-          onChange={(m) => {
-            setMode(m);
-            setError(null);
-          }}
-          options={[
-            ["login", "Sign in"],
-            ["signup", "Create account"],
-          ]}
-        />
-        <Segmented
-          label="Sign-in method"
-          value={method}
-          onChange={setMethod}
-          options={[
-            ["email", "Email"],
-            ["phone", "Phone OTP"],
-          ]}
-        />
+    <div className="grid gap-3">
+      <Segmented
+        label="Sign in or create account"
+        value={mode}
+        onChange={(m) => {
+          setMode(m);
+          setError(null);
+        }}
+        options={[
+          ["login", "Sign in"],
+          ["signup", "Create account"],
+        ]}
+      />
 
-        {off && (
-          <p className="rounded-2xl bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
-            Accounts are not connected on this server yet. Everything you do stays on this device.
+      {off && (
+        <p className="rounded-2xl bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
+          Sign-in is opening soon. Everything you do stays on this phone.
+        </p>
+      )}
+
+      <form onSubmit={submit} noValidate className="grid gap-3">
+        {mode === "signup" && (
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-medium text-slate-600">Full name</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={120} className={inputCls} />
+          </label>
+        )}
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-medium text-slate-600">Mobile number or email</span>
+          <input
+            name="identity"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="98765 43210 or you@example.com"
+            className={inputCls}
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-medium text-slate-600">Password</span>
+          <input
+            type="password"
+            required
+            minLength={mode === "signup" ? 8 : 1}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete={mode === "signup" ? "new-password" : "current-password"}
+            className={inputCls}
+          />
+          {mode === "signup" && <span className="mt-1 block text-xs text-slate-600">At least 8 characters.</span>}
+        </label>
+
+        {mode === "signup" && (
+          <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-white p-3">
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[var(--color-royal)]" />
+            <span className="text-[13px] leading-relaxed text-slate-600">
+              <strong className="font-semibold text-ink">Privacy consent (DPDP Act 2023).</strong> I agree that Valky may store my
+              profile, resume and saved walk-ins, and send my resume and mock-interview answers to its AI service to review
+              them. I can withdraw consent or delete my data at any time in Profile Settings.
+            </span>
+          </label>
+        )}
+
+        {error && (
+          <p role="alert" className="rounded-2xl bg-red-50 px-3 py-2 text-sm text-red-700">
+            {error}
           </p>
         )}
-
-        {method === "phone" ? (
-          <div className="grid gap-3">
-            <label className="block">
-              <span className="mb-1.5 block text-sm font-medium text-slate-600">Mobile number</span>
-              <input type="tel" inputMode="tel" disabled placeholder="+91" className={`${inputCls} opacity-60`} />
-            </label>
-            <p className="rounded-2xl bg-slate-100 px-3 py-2.5 text-sm text-slate-600">
-              Phone OTP needs an SMS provider (AWS Amplify Auth). It is not connected yet, so please use email for now.
-            </p>
-          </div>
-        ) : (
-          <form onSubmit={submit} className="grid gap-3">
-            {mode === "signup" && (
-              <label className="block">
-                <span className="mb-1.5 block text-sm font-medium text-slate-600">Full name</span>
-                <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={120} className={inputCls} />
-              </label>
-            )}
-            <label className="block">
-              <span className="mb-1.5 block text-sm font-medium text-slate-600">Email</span>
-              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" className={inputCls} />
-            </label>
-            <label className="block">
-              <span className="mb-1.5 block text-sm font-medium text-slate-600">Password</span>
-              <input
-                type="password"
-                required
-                minLength={mode === "signup" ? 8 : 1}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                className={inputCls}
-              />
-              {mode === "signup" && <span className="mt-1 block text-xs text-slate-400">At least 8 characters.</span>}
-            </label>
-
-            {mode === "signup" && (
-              <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-white p-3">
-                <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[#1E40AF]" />
-                <span className="text-[13px] leading-relaxed text-slate-600">
-                  <strong className="font-semibold text-ink">Privacy consent (DPDP Act 2023).</strong> I agree that Valky may store my
-                  profile, resume and saved walk-ins, and send my resume and mock-interview answers to its AI service to review
-                  them. I can withdraw consent or delete my data at any time in Profile Settings.
-                </span>
-              </label>
-            )}
-
-            {error && (
-              <p role="alert" className="rounded-2xl bg-red-50 px-3 py-2 text-sm text-red-700">
-                {error}
-              </p>
-            )}
-            <button type="submit" disabled={busy || off} className={`${btnPrimary} w-full`}>
-              {busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}
-            </button>
-            {mode === "signup" && (
-              <p className="text-center text-xs text-slate-500">
-                New accounts start with 1 free resume download.
-                {readStored<string>(KEYS.ref, "") ? " Invited by a friend: you both get +1 more once you add your resume." : ""}
-              </p>
-            )}
-          </form>
+        <button type="submit" disabled={busy || off} className={`${btnPrimary} w-full`}>
+          {busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}
+        </button>
+        {mode === "signup" && (
+          <p className="text-center text-xs text-slate-600">
+            New accounts start with 1 free resume download.
+            {readStored<string>(KEYS.ref, "") ? " Invited by a friend: you both get +1 more once you add your resume." : ""}
+          </p>
         )}
-      </div>
+      </form>
+    </div>
+  );
+}
+
+function AuthModal({ onClose }: { onClose: () => void }) {
+  return (
+    <Modal title="Sign in to Valky" onClose={onClose}>
+      <AuthForm onDone={onClose} />
     </Modal>
   );
 }
@@ -417,7 +414,7 @@ function loadCheckout() {
 
 const PLAN_CARDS = [
   { plan: "single", price: "₹29", title: "Single Resume Download", points: ["1 download in any premium resume template", "Pay once with UPI"] },
-  { plan: "pass", price: "₹99", title: "Placement Pass", points: ["All 4 ATS resume templates, unlimited downloads", "Unlimited AI mock interviews"] },
+  { plan: "pass", price: "₹99", title: "Placement Pass", points: ["All 10 resume themes, unlimited downloads", "Unlimited AI mock interviews"] },
 ] as const;
 
 function UpgradeModal({ onClose }: { onClose: () => void }) {
@@ -489,7 +486,7 @@ function UpgradeModal({ onClose }: { onClose: () => void }) {
         {PLAN_CARDS.map((p) => {
           const owned = p.plan === "pass" && auth.user?.pass;
           return (
-            <div key={p.plan} className={`rounded-xl border p-4 ${p.plan === "pass" ? "border-royal/30 bg-royal/5" : "border-line bg-white"}`}>
+            <div key={p.plan} className={`rounded-xl border p-4 ${p.plan === "pass" ? "border-royal/30 bg-tint" : "border-line bg-white"}`}>
               <div className="flex items-baseline justify-between gap-3">
                 <h3 className="font-semibold">{p.title}</h3>
                 <span className="text-2xl font-bold text-royal">{p.price}</span>
@@ -497,7 +494,7 @@ function UpgradeModal({ onClose }: { onClose: () => void }) {
               <ul className="mt-2 grid gap-1 text-sm text-slate-600">
                 {p.points.map((pt) => (
                   <li key={pt} className="flex items-center gap-2">
-                    <Icon name="check" className="size-4 shrink-0 text-emerald-600" />
+                    <Icon name="check" className="size-4 shrink-0 text-verified-ink" />
                     {pt}
                   </li>
                 ))}
@@ -514,15 +511,15 @@ function UpgradeModal({ onClose }: { onClose: () => void }) {
           );
         })}
         {auth.status === "user" && !auth.paymentsReady && (
-          <p className="rounded-2xl bg-amber-50 px-3 py-2.5 text-sm text-amber-800">Payments are not connected on this server yet.</p>
+          <p className="rounded-2xl bg-tint px-3 py-2.5 text-sm font-medium text-royal">Pro templates unlocking soon — use your free credit now.</p>
         )}
         {auth.status === "off" && (
-          <p className="rounded-2xl bg-amber-50 px-3 py-2.5 text-sm text-amber-800">Accounts and payments are not connected on this server yet.</p>
+          <p className="rounded-2xl bg-tint px-3 py-2.5 text-sm font-medium text-royal">Pro templates unlocking soon. The Classic theme is free to download.</p>
         )}
         <p role="status" className={`text-sm font-medium ${message?.tone === "ok" ? "text-emerald-700" : "text-red-700"}`}>
           {message?.text ?? ""}
         </p>
-        <p className="text-xs text-slate-400">Payments are processed by Razorpay. Valky never sees your UPI PIN or card details.</p>
+        <p className="text-xs text-slate-600">Payments are processed by Razorpay. Valky never sees your UPI PIN or card details.</p>
       </div>
     </Modal>
   );

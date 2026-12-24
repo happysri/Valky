@@ -37,6 +37,11 @@ The request may include "groundQuestions": questions that candidates who attende
 
 When the transcript's last turn has an answer, score that answer from 1 to 10 as this company's panel would, and give one short, concrete tip the candidate can apply on their next attempt. Be honest: a vague or two-line answer scores low. Be encouraging in tone, and do not rewrite the whole answer for them.`;
 
+/** Whether the live AI interviewer can run on this server. The client uses it to say which round it is starting. */
+export function GET() {
+  return Response.json({ live: Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) }, { headers: { "Cache-Control": "no-store" } });
+}
+
 export async function POST(request: Request) {
   let json: unknown;
   try {

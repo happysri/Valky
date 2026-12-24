@@ -79,7 +79,7 @@ function ChipGroup<K extends string>({
   return (
     <fieldset>
       <legend className="text-sm font-semibold">{label}</legend>
-      <p className="text-xs text-slate-500">{hint}</p>
+      <p className="text-xs text-slate-600">{hint}</p>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {options.map((o) => {
           const on = value.includes(o.key);
@@ -140,7 +140,7 @@ export function FeedbackModal({ walkin: w, onClose }: { walkin: Walkin; onClose:
     if (auth.status === "anon") return auth.openAuth();
     if (auth.status === "off") {
       keep(false);
-      return setDone("Saved on this phone. Sharing with other students and the free credit need accounts, which are not connected on this server yet.");
+      return setDone("Saved on this phone. Sharing with other students opens soon.");
     }
 
     setBusy(true);
@@ -190,7 +190,7 @@ export function FeedbackModal({ walkin: w, onClose }: { walkin: Walkin; onClose:
 
   return (
     <Modal title="Share Today's Drive Experience" onClose={onClose}>
-      <p className="-mt-3 text-sm text-slate-500">
+      <p className="-mt-3 text-sm text-slate-600">
         {w.company} · {w.role}
       </p>
       <form onSubmit={submit} className="mt-4 grid gap-5">
@@ -204,7 +204,7 @@ export function FeedbackModal({ walkin: w, onClose }: { walkin: Walkin; onClose:
         />
         <label className="block">
           <span className="text-sm font-semibold">1 Question Asked Today</span>
-          <span className="block text-xs text-slate-500">Optional. Only the interview question: no names, links or numbers.</span>
+          <span className="block text-xs text-slate-600">Optional. Only the interview question: no names, links or numbers.</span>
           <input
             value={question}
             onChange={(e) => setQuestion(e.target.value.slice(0, QUESTION_MAX))}
@@ -215,7 +215,7 @@ export function FeedbackModal({ walkin: w, onClose }: { walkin: Walkin; onClose:
           />
           <span className="mt-1 flex justify-between gap-3 text-xs">
             <span className="text-red-700">{questionCheck.ok ? "" : questionCheck.reason}</span>
-            <span className="shrink-0 tabular-nums text-slate-400">
+            <span className="shrink-0 tabular-nums text-slate-600">
               {question.length}/{QUESTION_MAX}
             </span>
           </span>
@@ -230,7 +230,7 @@ export function FeedbackModal({ walkin: w, onClose }: { walkin: Walkin; onClose:
           <button type="submit" disabled={busy || auth.status === "loading" || !questionCheck.ok} className={`${btnPrimary} w-full`}>
             {busy ? "Sending…" : auth.status === "anon" ? "Sign in to share" : "Share feedback"}
           </button>
-          <p className="mt-2 text-center text-xs text-slate-500">
+          <p className="mt-2 text-center text-xs text-slate-600">
             {auth.status === "off"
               ? "Stays on this phone until accounts are connected."
               : "Shared without your name. Earns +1 free resume download, once per drive."}
@@ -266,22 +266,22 @@ export function GroundInsights({ walkin: w, onShare }: { walkin: Walkin; onShare
         aria-expanded={open}
         className="flex min-h-12 w-full items-center gap-2 px-3 text-left text-sm font-semibold"
       >
-        <Icon name="chat" className="size-4 shrink-0 text-slate-400" />
+        <Icon name="chat" className="size-4 shrink-0 text-slate-600" />
         <span className="flex-1">
           Ground Feedback ({n} {n === 1 ? "attendee" : "attendees"})
         </span>
-        <Icon name="chevron" className={`size-4 shrink-0 text-slate-400 transition ${open ? "rotate-180" : ""}`} />
+        <Icon name="chevron" className={`size-4 shrink-0 text-slate-600 transition ${open ? "rotate-180" : ""}`} />
       </button>
 
       {open && (
         <div className="grid gap-3 px-3 pb-3">
           {n === 0 ? (
-            <p className="text-sm text-slate-500">No feedback yet. The first attendee to share helps everyone after them.</p>
+            <p className="text-sm text-slate-600">No feedback yet. The first attendee to share helps everyone after them.</p>
           ) : (
             <>
               <div className="flex flex-wrap gap-1.5">
                 {summary.reality.map((b) => (
-                  <span key={b.key} className="rounded-full bg-royal/10 px-2.5 py-1 text-xs font-semibold text-royal">
+                  <span key={b.key} className="rounded-full bg-tint px-2.5 py-1 text-xs font-semibold text-royal">
                     {b.text}
                   </span>
                 ))}
@@ -289,18 +289,18 @@ export function GroundInsights({ walkin: w, onShare }: { walkin: Walkin; onShare
               </div>
               {insights.questions.length > 0 && (
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Questions asked today</p>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Questions asked today</p>
                   <ul className="mt-1.5 grid gap-1.5">
                     {insights.questions.map((q, i) => (
                       <li key={i} className="rounded-xl bg-white px-3 py-2 text-sm">
-                        {q.text}
-                        <span className="block text-xs text-slate-400">{ago(q.at)}</span>
+                        <span translate="no">{q.text}</span>
+                        <span className="block text-xs text-slate-600">{ago(q.at)}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
               )}
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-600">
                 {shared
                   ? "Reported by attendees, not checked by Valky. Experiences differ from person to person."
                   : "Only your own feedback, saved on this phone."}
@@ -317,7 +317,7 @@ export function GroundInsights({ walkin: w, onShare }: { walkin: Walkin; onShare
               Share Today&rsquo;s Drive Experience
             </button>
           ) : (
-            <p className="text-xs text-slate-500">You can share your experience once this drive has started.</p>
+            <p className="text-xs text-slate-600">You can share your experience once this drive has started.</p>
           )}
         </div>
       )}

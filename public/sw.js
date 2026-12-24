@@ -1,5 +1,5 @@
 /* Valky service worker. Bump VERSION to invalidate every cached page and asset. */
-const VERSION = "valky-v13";
+const VERSION = "valky-v16";
 const PAGES = ["/", "/walkins", "/plan", "/route", "/nearby", "/resume", "/prep", "/gatepass", "/refer", "/profile", "/updates", "/interview", "/post", "/analyze", "/offline"];
 
 self.addEventListener("install", (event) => {

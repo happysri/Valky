@@ -17,7 +17,7 @@ export function WeeklyCard() {
   if (!hydrated) return null;
   const stats = weekStats(journey, mocks, new Date());
   const tiles = [
-    { label: "Drives attended", value: stats.attended, tone: "text-violet-700" },
+    { label: "Drives attended", value: stats.attended, tone: "text-royal" },
     { label: "Mock rounds completed", value: stats.mocks, tone: "text-royal" },
     { label: "Final rounds reached", value: stats.finals, tone: "text-emerald-700" },
   ];
@@ -37,12 +37,12 @@ export function WeeklyCard() {
   };
 
   return (
-    <section aria-labelledby="week-heading" className="glass rounded-xl p-4">
+    <section aria-labelledby="week-heading" className="card rounded-xl p-4">
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="week-heading" className="font-semibold">
           My Weekly Job-Hunt Progress
         </h2>
-        <span className="shrink-0 text-xs text-slate-500">{weekLabel(stats)}</span>
+        <span className="shrink-0 text-xs text-slate-600">{weekLabel(stats)}</span>
       </div>
       <dl className="mt-3 grid grid-cols-3 gap-2">
         {tiles.map((t) => (
@@ -52,7 +52,7 @@ export function WeeklyCard() {
           </div>
         ))}
       </dl>
-      <p className="mt-2 text-xs text-slate-500">
+      <p className="mt-2 text-xs text-slate-600">
         {quiet
           ? "Mark a drive Attended or finish a mock round and it counts here."
           : "Every drive and every mock round is practice the next panel will notice."}
@@ -78,9 +78,9 @@ export function SkillFixCards() {
   return (
     <>
       {fixes.map((fix) => (
-        <section key={fix.category} aria-label={`3-Day Targeted Skill Fix: ${fix.label}`} className="glass rounded-xl border-amber-300/60! p-4">
+        <section key={fix.category} aria-label={`3-Day Targeted Skill Fix: ${fix.label}`} className="card rounded-xl border-amber-300/60! p-4">
           <h2 className="flex items-center gap-2 font-semibold">
-            <Icon name="sparkle" className="size-5 text-amber-600" />
+            <Icon name="sparkle" className="size-5 text-amber-700" />
             3-Day Targeted Skill Fix · {fix.label}
           </h2>
           <p className="mt-1 text-sm text-slate-600">
@@ -100,8 +100,8 @@ export function SkillFixCards() {
               return (
                 <li key={key} className="rounded-2xl bg-slate-50 p-3">
                   <label className="flex cursor-pointer items-center gap-3">
-                    <input type="checkbox" checked={ticked} onChange={() => setDone((list) => toggle(list, key))} className="size-5 shrink-0 rounded-md accent-[#1E40AF]" />
-                    <span className={`text-sm font-semibold ${ticked ? "text-slate-400 line-through" : ""}`}>
+                    <input type="checkbox" checked={ticked} onChange={() => setDone((list) => toggle(list, key))} className="size-5 shrink-0 rounded-md accent-[var(--color-royal)]" />
+                    <span className={`text-sm font-semibold ${ticked ? "text-slate-600 line-through" : ""}`}>
                       Day {i + 1}: {d.title}
                     </span>
                   </label>
@@ -120,7 +120,7 @@ export function SkillFixCards() {
             <Icon name="chat" className="size-4" />
             Practise a mock round
           </Link>
-          <p className="mt-2 text-xs text-slate-500">A general revision plan for this category, not feedback from the companies.</p>
+          <p className="mt-2 text-xs text-slate-600">A general revision plan for this category, not feedback from the companies.</p>
         </section>
       ))}
     </>

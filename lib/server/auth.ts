@@ -62,6 +62,9 @@ function tokenFrom(request: Request) {
     ?.slice(SESSION_COOKIE.length + 1);
 }
 
+/** The signed-in user's id from the session cookie, without a database round trip. */
+export const sessionUserId = (request: Request) => verifySessionToken(tokenFrom(request));
+
 export function isAdminEmail(email: string) {
   const admins = (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
   return admins.includes(email.toLowerCase());

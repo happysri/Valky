@@ -1,7 +1,8 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { useMemo, useState, type ReactNode } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import Link from "next/link";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { BUDGETS, areaNames, areaPoint, dayCost, type Budget } from "@/lib/areas";
 import { CITIES, FEATURED_AREAS, offDayOf, transitName, type CityKey } from "@/lib/city";
 import { ROLE_TYPES } from "@/lib/data";
@@ -16,7 +17,7 @@ import { STREAMS, inStream, streamOf } from "@/lib/streams";
 import { FLAG_THRESHOLD, cooldownFor, reportCount } from "@/lib/survival";
 import { useCity, useWalkins } from "@/lib/walkins";
 import type { AttendedHistory, Resume, RoleType, Walkin } from "@/lib/types";
-import { Monogram, openDrive } from "./CardBits";
+import { Monogram, openDrive, VerifiedStamp } from "./CardBits";
 import { Modal } from "./Auth";
 import { useGate } from "./Gate";
 import { Icon } from "./icons";
@@ -40,7 +41,7 @@ type Option = [value: string, label: string];
 function FilterSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: Option[] }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-xs font-semibold text-slate-500">{label}</span>
+      <span className="mb-1 block text-xs font-semibold text-slate-600">{label}</span>
       <select aria-label={label.split(" (")[0]} value={value} onChange={(e) => onChange(e.target.value)} className="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm font-medium text-ink">
         {options.map(([v, text]) => (
           <option key={v} value={v}>
@@ -131,7 +132,13 @@ export function WalkinsView() {
     // Adding a multi-day drive first asks which day.
     if (isMultiDay(w)) return setDayId(w.id);
     setSaved((s) => toggle(s, w.id));
+    // The next thing to do with a saved drive is plan how to get there.
+    setJustSaved(w.company);
+    window.clearTimeout(savedTimer.current);
+    savedTimer.current = window.setTimeout(() => setJustSaved(null), 5000);
   };
+  const [justSaved, setJustSaved] = useState<string | null>(null);
+  const savedTimer = useRef(0);
 
   const activeCount = [area !== "all", roleType !== "all", timing !== "", verifiedOnly, stream !== null, budget !== null, fit.length > 0].filter(Boolean).length;
 
@@ -141,21 +148,21 @@ export function WalkinsView() {
       <div className="mb-2 flex gap-2">
         <label className="relative block min-w-0 flex-1">
           <span className="sr-only">Search walk-ins</span>
-          <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-slate-400" />
+          <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-slate-600" />
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search company, role or area")} className={`${inputCls} pl-10`} />
         </label>
         <button
           type="button"
           onClick={() => setSheet(true)}
           aria-haspopup="dialog"
-          className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold ${activeCount ? "border-royal bg-royal/5 text-royal" : "border-slate-300 bg-white text-slate-700"}`}
+          className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold ${activeCount ? "border-royal bg-tint text-royal" : "border-slate-300 bg-white text-slate-700"}`}
         >
           <Icon name="sliders" className="size-4" />
           {t("Filters")}
           {activeCount > 0 && <span className="rounded-full bg-royal px-1.5 text-[11px] leading-5 text-white">{activeCount}</span>}
         </button>
       </div>
-      <p className="mb-2.5 text-[13px] text-slate-500" aria-live="polite" data-testid="feed-line">
+      <p className="mb-2.5 text-[13px] text-slate-600" aria-live="polite" data-testid="feed-line">
         <span className="font-semibold text-ink">{day === "all" ? t("All days") : t(day === "0" ? "Today" : "Tomorrow")}</span> · {CITIES.find((c) => c.key === city)?.label} · {list.length} {list.length === 1 ? "walk-in" : "walk-ins"} · Sample listings
       </p>
 
@@ -189,7 +196,7 @@ export function WalkinsView() {
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.16, delay: Math.min(i, 8) * 0.02 }}
-                className="glass relative min-w-0 rounded-3xl p-3.5"
+                className="card relative min-w-0 rounded-3xl p-3.5"
               >
                 <div className="flex items-start gap-3">
                   <Monogram name={w.company} className="size-11 text-sm" />
@@ -208,7 +215,7 @@ export function WalkinsView() {
                     aria-label={isSaved ? `Remove ${w.company} from My Day` : `Add ${w.company} to My Day`}
                     title={isSaved ? t("Saved to My Day") : t("Save to My Day")}
                     onClick={() => save(w)}
-                    className={`relative z-10 inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-full border px-3 text-[13px] font-bold ${isSaved ? "border-emerald-200 bg-emerald-50 text-verified" : "border-royal bg-royal text-white shadow-[0_4px_14px_rgba(30,64,175,0.28)]"}`}
+                    className={`relative z-10 inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-full border px-3 text-[13px] font-bold ${isSaved ? "border-emerald-200 bg-emerald-50 text-verified-ink" : "border-royal bg-royal text-white"}`}
                   >
                     <Icon name={isSaved ? "check" : "plus"} className="size-4" />
                     {isSaved ? t("Saved") : t("My Day")}
@@ -217,7 +224,7 @@ export function WalkinsView() {
 
                 {/* On its own line so the time slot is never cut short by the button. */}
                 <p className="mt-2 flex items-center gap-1.5 truncate text-[13px] text-slate-600">
-                  <Icon name="pin" className="size-3.5 shrink-0 text-slate-400" />
+                  <Icon name="pin" className="size-3.5 shrink-0 text-slate-600" />
                   <span className="truncate">
                     {w.area} · {timeWindow(w)}
                     {day === "all" && (
@@ -230,7 +237,7 @@ export function WalkinsView() {
                 </p>
                 <div className="mt-2 flex items-center gap-1.5">
                   {w.verified ? (
-                    <Tag className="bg-emerald-50 text-verified">
+                    <Tag className="bg-emerald-50 text-verified-ink">
                       <Icon name="shield" className="size-3.5 shrink-0" />
                       {t(w.source === "direct" ? "Direct" : "Verified")}
                     </Tag>
@@ -240,15 +247,16 @@ export function WalkinsView() {
                       {t("Unverified")}
                     </Tag>
                   )}
-                  <Tag className="ml-auto bg-sky-50 text-transit" >
+                  <Tag className={`num ml-auto ${homePoint ? "border border-emerald-200 bg-emerald-50 text-verified-ink" : "bg-tint text-royal"}`}>
                     <span data-testid="fare">{homePoint ? `${transitName()} ₹${metroFare(roadKm(homePoint, w))}` : t("Set area for fare")}</span>
                     {match !== null && (
-                      <span className={`border-l border-sky-200 pl-1.5 ${match >= 75 ? "text-verified" : "text-slate-600"}`}>
+                      <span className={`border-l border-emerald-200 pl-1.5 ${match >= 75 ? "text-verified-ink" : "text-slate-600"}`}>
                         {match}% match<span className="sr-only"> with your resume</span>
                       </span>
                     )}
                   </Tag>
                 </div>
+                <VerifiedStamp walkin={w} className="mt-2" />
                 {warn && (
                   <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-amber-800">
                     <Icon name="alert" className="size-3.5 shrink-0" />
@@ -275,8 +283,8 @@ export function WalkinsView() {
         </ul>
       )}
 
-      <p className="mt-3 flex items-start gap-2 text-xs text-slate-500">
-        <Icon name="alert" className="mt-0.5 size-4 shrink-0 text-amber-600" />
+      <p className="mt-3 flex items-start gap-2 text-xs text-slate-600">
+        <Icon name="alert" className="mt-0.5 size-4 shrink-0 text-amber-700" />
         <span>{t("Never pay to attend. Genuine walk-ins do not charge registration, training or deposit fees.")}</span>
       </p>
 
@@ -288,7 +296,7 @@ export function WalkinsView() {
             <FilterSelect label="Role" value={roleType} onChange={(v) => setRoleType(v as RoleType | "all")} options={roleOptions} />
             <FilterSelect label="Budget" value={budget === null ? "" : String(budget)} onChange={setBudgetStr} options={budgetOptions} />
             <fieldset className="col-span-2">
-              <legend className="mb-1 text-xs font-semibold text-slate-500">Eligibility</legend>
+              <legend className="mb-1 text-xs font-semibold text-slate-600">Eligibility</legend>
               <div className="flex flex-wrap gap-1.5">
                 {FIT_FILTERS.map((f) => (
                   <Chip key={f.key} active={fit.includes(f.key)} onClick={() => setFit((l) => toggle(l, f.key))}>
@@ -307,14 +315,14 @@ export function WalkinsView() {
                 <FilterSelect label="Stream" value={streamKey} onChange={setStreamKey} options={streamOptions} />
                 <FilterSelect label="Time" value={timing} onChange={(v) => setTiming(v as Timing)} options={timeOptions} />
                 <label className="flex min-h-10 cursor-pointer items-center gap-2 self-end text-sm font-medium">
-                  <input type="checkbox" checked={verifiedOnly} onChange={() => setVerifiedOnly((v) => !v)} className="size-4 accent-[#1E40AF]" />
+                  <input type="checkbox" checked={verifiedOnly} onChange={() => setVerifiedOnly((v) => !v)} className="size-4 accent-[var(--color-royal)]" />
                   Verified only
                 </label>
               </div>
             </details>
-            {(fit.includes("gap") || fit.includes("cutoff")) && <p className="col-span-2 text-xs text-slate-500">Strict drives are hidden. Where a listing does not state its rule, open it and check Eligibility.</p>}
+            {(fit.includes("gap") || fit.includes("cutoff")) && <p className="col-span-2 text-xs text-slate-600">Strict drives are hidden. Where a listing does not state its rule, open it and check Eligibility.</p>}
             {budget !== null && (
-              <p className="col-span-2 text-xs text-slate-500">
+              <p className="col-span-2 text-xs text-slate-600">
                 {homePoint ? `Day cost = ${transitName()} there and back from ${home} + ₹10 prints. Estimates.` : "Choose “My area” to filter by day cost."}
               </p>
             )}
@@ -327,6 +335,26 @@ export function WalkinsView() {
           </div>
         </Modal>
       )}
+
+      <AnimatePresence>
+        {justSaved && (
+          <motion.div
+            role="status"
+            data-testid="next-toast"
+            initial={{ y: 24, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 24, opacity: 0 }}
+            transition={{ type: "spring", stiffness: 380, damping: 30 }}
+            className="bar fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] z-40 mx-auto flex w-[calc(100%-1.5rem)] max-w-[26.5rem] items-center gap-2 rounded-full py-1.5 pl-4 pr-1.5 text-[13px]"
+          >
+            <Icon name="check" className="size-4 shrink-0 text-verified-ink" />
+            <span className="min-w-0 flex-1 truncate font-semibold">{justSaved} saved to My Day</span>
+            <Link href="/route" className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-royal px-3.5 font-bold text-white">
+              Plan route →
+            </Link>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {dayFor && <DaySheet walkin={dayFor} saved={saved.includes(dayFor.id)} onSave={() => setSaved((s) => (s.includes(dayFor.id) ? s : [...s, dayFor.id]))} onClose={() => setDayId(null)} />}
     </div>

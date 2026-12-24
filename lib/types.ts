@@ -55,6 +55,12 @@ export type Walkin = {
    * "shared": also in Valky's community listings. "private": only on this phone.
    */
   community?: "shared" | "private";
+  /** Approved drives only: when Valky's admin last confirmed it (ISO timestamp). */
+  verifiedAt?: string;
+  /** Approved drives only: the last entry time the admin confirmed, 24h "HH:MM". */
+  gateCutoff?: string;
+  /** Approved drives only: a student pasted it in and the admin then approved it. */
+  communityAdded?: boolean;
 };
 
 export type ShiftType = "day" | "rotational" | "night";
@@ -85,7 +91,8 @@ export type AttendedHistory = Record<string, { walkinId: string; at: string }>;
 
 export type RoleType = "it" | "nonit" | "voice" | "finance" | "core";
 export type CrowdStatus = "active" | "heavy" | "closed";
-export type CheckIn = { status: CrowdStatus; day: string };
+/** A crowd check-in made on this phone. `at` is when (ms); it stops counting after 60 minutes. */
+export type CheckIn = { status: CrowdStatus; day: string; at?: number };
 
 export type UpdateKind = "new" | "change" | "safety" | "tip";
 

@@ -7,32 +7,20 @@ import { useWalkins } from "@/lib/walkins";
 import { KEYS, useConsent, useOnline, useStored } from "@/lib/hooks";
 import { useT } from "@/lib/i18n";
 import { ResumeReadError, foundFields, parseResume, pdfLines } from "@/lib/resumeparse";
-import { EMPTY_RESUME, basicReview, isResumeEmpty, splitLines, splitList } from "@/lib/review";
+import { EMPTY_RESUME, basicReview, isResumeEmpty, splitList } from "@/lib/review";
+import { SAMPLE_RESUME, THEMES, isTemplate, themeOf, type TemplateKey, type Theme } from "@/lib/resumethemes";
 import type { Resume, Review, ReviewTarget } from "@/lib/types";
 import { useAuth } from "./Auth";
 import { Icon } from "./icons";
 import { PrintPack } from "./PrintPack";
-import { PageHeader, Tabs, btnGhost, btnPrimary, inputCls } from "./ui";
+import { FullPage, Lock, ResumePaper, ThemeGallery, type ThemeAccess } from "./ResumeThemes";
+import { DataNote, PageHeader, Tabs, btnGhost, btnPrimary, inputCls } from "./ui";
 
 type Tab = "edit" | "ai" | "preview" | "bundle";
 type ReviewState =
   | { status: "idle" }
   | { status: "loading" }
   | { status: "done"; review: Review; source: "ai" | "basic"; note?: string };
-
-/**
- * Four single-column layouts with real, selectable text and standard section names, so
- * applicant-tracking software reads them the same way. The first is free; the others need
- * a download credit (₹29) or the Placement Pass (₹99).
- */
-type TemplateKey = "classic" | "modern" | "compact" | "formal";
-const TEMPLATES: { key: TemplateKey; label: string; note: string; premium: boolean }[] = [
-  { key: "classic", label: "Classic", note: "Clean and balanced", premium: false },
-  { key: "modern", label: "Modern", note: "Blue accents, bold name", premium: true },
-  { key: "compact", label: "Compact", note: "Fits more on one page", premium: true },
-  { key: "formal", label: "Formal", note: "Serif, centred header", premium: true },
-];
-const isTemplate = (v: string): v is TemplateKey => TEMPLATES.some((t) => t.key === v);
 
 export function ResumeView() {
   const [stored, setResume] = useStored<Resume>(KEYS.resume, EMPTY_RESUME);
@@ -49,7 +37,9 @@ export function ResumeView() {
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [storedTemplate, setTemplate] = useStored<string>(KEYS.template, "classic");
   const template: TemplateKey = isTemplate(storedTemplate) ? storedTemplate : "classic";
-  const premium = TEMPLATES.find((t) => t.key === template)!.premium;
+  const theme = themeOf(template);
+  const premium = theme.premium;
+  const [full, setFull] = useState(false);
   // Where no accounts backend is connected there is nothing to charge against, so every template is open.
   const accounts = auth.status === "user" || auth.status === "anon";
   const hasPass = Boolean(auth.user?.pass);
@@ -119,13 +109,22 @@ export function ResumeView() {
       const err = (await res.json().catch(() => null)) as { code?: string; message?: string } | null;
       fallback(
         err?.code === "not_configured"
-          ? "AI review is not connected yet, so these are Valky's built-in checks."
+          ? "These are Valky's built-in checks."
           : `${err?.message ?? "AI review is unavailable."} Showing Valky's built-in checks instead.`,
       );
     } catch {
       fallback("Could not reach the AI service. Showing Valky's built-in checks instead.");
     }
   };
+
+  // What each theme costs this person right now. A locked theme can still be previewed in full.
+  const access = (tp: Theme): ThemeAccess => {
+    const locked = tp.premium && accounts && !hasPass;
+    return { locked, chip: !tp.premium ? "Free" : locked ? "₹29" : hasPass ? "Pass" : "Open" };
+  };
+  const locked = access(theme).locked;
+  // Until the student has typed their own details, the previews show a sample so every theme can be judged.
+  const shown = empty ? SAMPLE_RESUME : resume;
 
   const printNote = !premium
     ? "Classic prints free."
@@ -148,7 +147,7 @@ export function ResumeView() {
           ["edit", "Edit"],
           ["ai", "ATS Fixes"],
           ["preview", "Templates"],
-          ["bundle", "Print Bundle"],
+          ["bundle", "Print Pack"],
         ]}
       />
 
@@ -171,32 +170,13 @@ export function ResumeView() {
 
       {/* The sheet stays mounted for printing whichever tab is open. */}
       <div className={tab === "preview" ? "" : "hidden print:block"}>
-        <div className="glass mb-3 rounded-2xl p-3.5 print:hidden">
-          <h2 className="text-sm font-bold">ATS resume templates</h2>
-          <div role="radiogroup" aria-label="Resume template" className="mt-2 grid grid-cols-2 gap-2">
-            {TEMPLATES.map((tp) => {
-              const on = tp.key === template;
-              const locked = tp.premium && accounts && !hasPass;
-              return (
-                <button
-                  key={tp.key}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => setTemplate(tp.key)}
-                  className={`rounded-xl border p-2.5 text-left transition ${on ? "border-royal bg-royal/5 ring-1 ring-royal" : "border-white/80 bg-white/60 hover:bg-white"}`}
-                >
-                  <span className="flex items-center justify-between gap-1 text-sm font-semibold">
-                    {tp.label}
-                    <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${locked ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-verified"}`}>
-                      {!tp.premium ? "Free" : locked ? "₹29" : hasPass ? "Pass" : "Open"}
-                    </span>
-                  </span>
-                  <span className="mt-0.5 block text-xs text-slate-500">{tp.note}</span>
-                </button>
-              );
-            })}
+        <div className="card mb-3 rounded-2xl p-3.5 print:hidden">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-sm font-bold">Resume themes</h2>
+            <p className="text-[11px] font-medium text-slate-600">{THEMES.length} themes · swipe →</p>
           </div>
+          <p className="mt-0.5 text-xs text-slate-600">{empty ? "Shown with a sample resume. Fill in Edit to see your own." : "Each one is your own resume. Tap to see it large below."}</p>
+          <ThemeGallery resume={shown} template={template} onPick={setTemplate} access={access} />
           <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
             <button type="button" onClick={() => download("pdf")} disabled={empty} className={btnPrimary}>
               <Icon name="download" className="size-4" />
@@ -212,7 +192,7 @@ export function ResumeView() {
               {made}
             </p>
           )}
-          <p className="mt-1.5 text-center text-xs text-slate-500">
+          <p className="mt-1.5 text-center text-xs text-slate-600">
             {printNote}
             {premium && accounts && !hasPass && (
               <>
@@ -229,12 +209,54 @@ export function ResumeView() {
             </p>
           )}
         </div>
-        <ResumeSheet resume={resume} template={template} />
+        <div className="mb-2 flex items-center gap-2 print:hidden">
+          <p className="min-w-0 flex-1 line-clamp-2 break-words text-sm font-bold">
+            {theme.label}
+            <span className="ml-1.5 text-xs font-medium text-slate-600">{theme.ats ? "single column · ATS-friendly" : "side-by-side · best handed over in person"}</span>
+          </p>
+          <button type="button" onClick={() => setFull(true)} className={`${btnGhost} min-h-9 shrink-0 px-3 text-[13px]`}>
+            <Icon name="search" className="size-4" />
+            Full page
+          </button>
+        </div>
+        {locked && (
+          <div data-testid="theme-unlock" className="card mb-2 rounded-2xl p-3 print:hidden">
+            <p className="flex items-center gap-2 text-sm font-bold">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-800">
+                <Lock className="size-4" />
+              </span>
+              {theme.label} is a preview until you unlock it
+            </p>
+            <p className="mt-1 text-xs text-slate-600">
+              {auth.status === "user"
+                ? `Download it with 1 credit (you have ${auth.credits}), or get every theme with the ₹99 Placement Pass.`
+                : "Sign in to download it with a credit (₹29 each), or get every theme with the ₹99 Placement Pass."}
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => download("pdf")} disabled={empty} className={`${btnGhost} min-h-10 text-[13px]`}>
+                {auth.status === "user" ? (auth.credits > 0 ? "Use 1 credit" : "1 download · ₹29") : "Sign in"}
+              </button>
+              <button type="button" onClick={auth.status === "user" ? auth.openUpgrade : auth.openAuth} className={`${btnPrimary} min-h-10 text-[13px]`}>
+                All themes · ₹99
+              </button>
+            </div>
+            {auth.status === "user" && !auth.paymentsReady && (
+              <p role="note" data-testid="pro-soon" className="mt-2 rounded-lg bg-tint px-3 py-2 text-xs font-medium text-royal">
+                Pro templates unlocking soon — use your free credit now.
+              </p>
+            )}
+          </div>
+        )}
+        <>
+          {/* A sample page is only ever a preview: it never prints. */}
+          <ResumePaper resume={shown} template={template} watermark={locked || empty} printable={!empty} />
+        </>
+        {full && <FullPage resume={shown} template={template} watermark={locked || empty} title={theme.label} onClose={() => setFull(false)} />}
       </div>
 
       {tab === "bundle" && (
-        <div id="print-pack" className="print:hidden">
-          <PrintPack defaultOpen />
+        <div className="print:hidden">
+          <PrintPack />
         </div>
       )}
     </>
@@ -278,11 +300,12 @@ function PdfImport({ empty, onUse }: { empty: boolean; onUse: (p: Partial<Resume
   };
 
   return (
-    <div className="glass mb-3 rounded-xl p-4">
+    <div className="card mb-3 rounded-xl p-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-semibold">Have a resume already?</h2>
-          <p className="text-[13px] text-slate-500">Upload the PDF and Valky fills the form. It is read on this device and never uploaded.</p>
+          <p className="text-[13px] text-slate-600">Upload the PDF and Valky fills the form.</p>
+          <DataNote where="device" className="mt-1.5">The PDF is opened and read inside this browser. The file is never uploaded.</DataNote>
         </div>
         <input ref={input} type="file" accept="application/pdf,.pdf" className="sr-only" aria-label="Resume PDF" onChange={(e) => void read(e.target.files?.[0])} />
         <button type="button" onClick={() => input.current?.click()} disabled={busy} className={btnPrimary}>
@@ -352,7 +375,7 @@ function Field({
           className={inputCls}
         />
       )}
-      {hint && <span className="mt-1 block text-xs text-slate-400">{hint}</span>}
+      {hint && <span className="mt-1 block text-xs text-slate-600">{hint}</span>}
     </label>
   );
 }
@@ -360,10 +383,10 @@ function Field({
 /** Sections share a name, so opening one closes the others and the form never becomes one long page. */
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <details name="resume-section" open={title === "About you"} className="glass group rounded-2xl">
+    <details name="resume-section" open={title === "About you"} className="card group rounded-2xl">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-3.5 text-sm font-bold [&::-webkit-details-marker]:hidden">
         {title}
-        <Icon name="chevron" className="size-4 text-slate-400 transition-transform group-open:rotate-180" />
+        <Icon name="chevron" className="size-4 text-slate-600 transition-transform group-open:rotate-180" />
       </summary>
       <div className="grid gap-3 px-3.5 pb-3.5">{children}</div>
     </details>
@@ -403,7 +426,7 @@ function ResumeForm({ resume, patch }: { resume: Resume; patch: (p: Partial<Resu
 
       <Section title="Education">
         {resume.education.map((e, i) => (
-          <div key={i} className="grid gap-3 rounded-2xl bg-white/50 p-3">
+          <div key={i} className="grid gap-3 rounded-2xl bg-white p-3">
             <Field label="Degree" value={e.degree} onChange={(v) => setEdu(i, { degree: v })} placeholder="B.Tech, Computer Science" />
             <Field label="College / University" value={e.school} onChange={(v) => setEdu(i, { school: v })} />
             <div className="grid grid-cols-2 gap-3">
@@ -420,7 +443,7 @@ function ResumeForm({ resume, patch }: { resume: Resume; patch: (p: Partial<Resu
 
       <Section title="Projects">
         {resume.projects.map((p, i) => (
-          <div key={i} className="grid gap-3 rounded-2xl bg-white/50 p-3">
+          <div key={i} className="grid gap-3 rounded-2xl bg-white p-3">
             <Field label="Project title" value={p.title} onChange={(v) => setProj(i, { title: v })} />
             <Field
               label="What you built"
@@ -443,7 +466,7 @@ function ResumeForm({ resume, patch }: { resume: Resume; patch: (p: Partial<Resu
         <Field label="Achievements / certifications" rows={3} value={resume.achievements} onChange={(v) => patch({ achievements: v })} hint="One point per line." />
       </Section>
 
-      <p className="px-1 text-xs text-slate-400">Saved automatically on this device only.</p>
+      <p className="px-1 text-xs text-slate-600">Saved automatically on this device only.</p>
     </form>
   );
 }
@@ -459,7 +482,7 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
 
 function RemoveButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="inline-flex min-h-9 items-center gap-1 justify-self-start text-sm font-medium text-slate-500 hover:text-red-600">
+    <button type="button" onClick={onClick} className="inline-flex min-h-9 items-center gap-1 justify-self-start text-sm font-medium text-slate-600 hover:text-red-600">
       <Icon name="x" className="size-4" />
       Remove
     </button>
@@ -487,12 +510,12 @@ function AiPanel({
 }) {
   const WALKINS = useWalkins();
   return (
-    <section aria-labelledby="ai-heading" className="glass rounded-xl p-4">
+    <section aria-labelledby="ai-heading" className="card rounded-xl p-4">
       <h2 id="ai-heading" className="flex items-center gap-2 text-base font-semibold">
         <Icon name="sparkle" className="size-5 text-royal" />
         AI review
       </h2>
-      <p className="mt-1 text-sm text-slate-500">Get a score and the exact fixes to make before you print.</p>
+      <p className="mt-1 text-sm text-slate-600">Get a score and the exact fixes to make before you print.</p>
 
       <label className="mt-4 block">
         <span className="mb-1.5 block text-sm font-medium text-slate-600">Review for</span>
@@ -510,8 +533,9 @@ function AiPanel({
         <Icon name="sparkle" className="size-4" />
         {state.status === "loading" ? "Reviewing…" : state.status === "done" ? "Review again" : "Review my resume"}
       </button>
-      {disabled && <p className="mt-2 text-xs text-slate-400">Add your name, summary or skills first.</p>}
-      <p className="mt-2 text-xs text-slate-400">Your resume is sent to the AI service only when you tap review.</p>
+      {disabled && <p className="mt-2 text-xs text-slate-600">Add your name, summary or skills first.</p>}
+      <DataNote where="cloud" className="mt-2">Tapping Review sends your resume text over the internet to Anthropic&rsquo;s Claude, and only then. It needs your privacy consent. Up to 3 AI reviews a day.</DataNote>
+      <DataNote where="device" className="mt-1.5">The built-in ATS checks and the match score are worked out here and send nothing.</DataNote>
 
       <div aria-live="polite">
         {state.status === "done" && (
@@ -519,11 +543,11 @@ function AiPanel({
             {state.note && <p className="rounded-2xl bg-amber-50 px-3 py-2 text-sm text-amber-800">{state.note}</p>}
 
             <div className="flex items-center gap-4">
-              <div className="flex size-16 shrink-0 items-center justify-center rounded-full bg-royal/10 text-xl font-bold text-royal">
+              <div className="flex size-16 shrink-0 items-center justify-center rounded-full bg-tint text-xl font-bold text-royal">
                 {state.review.score}
               </div>
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
                   {state.source === "ai" ? "AI score" : "Basic score"} out of 100
                 </p>
                 <p className="mt-0.5 text-sm font-medium">{state.review.verdict}</p>
@@ -562,7 +586,7 @@ function AiPanel({
                     </span>
                   ))}
                 </p>
-                <p className="mt-1.5 text-xs text-slate-400">Add these only if you genuinely have them.</p>
+                <p className="mt-1.5 text-xs text-slate-600">Add these only if you genuinely have them.</p>
               </div>
             )}
 
@@ -588,7 +612,7 @@ function AiPanel({
                 <ul className="grid gap-1 text-sm text-slate-600">
                   {state.review.strengths.map((s, i) => (
                     <li key={i} className="flex items-start gap-2">
-                      <Icon name="check" className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+                      <Icon name="check" className="mt-0.5 size-4 shrink-0 text-verified-ink" />
                       {s}
                     </li>
                   ))}
@@ -599,145 +623,6 @@ function AiPanel({
         )}
       </div>
     </section>
-  );
-}
-
-/* ---------- Printable sheet ---------- */
-
-const SHEET: Record<TemplateKey, { article: string; header: string; name: string; heading: string; section: string }> = {
-  classic: {
-    article: "text-[13px] leading-relaxed print:text-[11pt]",
-    header: "",
-    name: "text-2xl font-bold tracking-tight text-ink",
-    heading: "border-b border-slate-200 pb-1 text-[11px] font-bold uppercase tracking-[0.12em] text-royal",
-    section: "mt-4",
-  },
-  modern: {
-    article: "text-[13px] leading-relaxed print:text-[11pt]",
-    header: "border-b-2 border-royal pb-3 print:border-black",
-    name: "text-3xl font-extrabold tracking-tight text-royal",
-    heading: "border-l-4 border-royal pl-2 text-sm font-bold text-ink print:border-black",
-    section: "mt-5",
-  },
-  compact: {
-    article: "text-[12px] leading-snug print:text-[10pt]",
-    header: "",
-    name: "text-xl font-bold text-ink",
-    heading: "border-b border-slate-400 text-[10.5px] font-bold uppercase tracking-wide text-ink",
-    section: "mt-2.5",
-  },
-  formal: {
-    article: "font-serif text-[13px] leading-relaxed print:text-[11pt]",
-    header: "text-center",
-    name: "text-2xl font-bold uppercase tracking-wide text-ink",
-    heading: "border-y border-slate-400 py-0.5 text-center text-[11px] font-bold uppercase tracking-[0.18em] text-ink",
-    section: "mt-4",
-  },
-};
-
-function SheetSection({ title, style, children }: { title: string; style: (typeof SHEET)[TemplateKey]; children: React.ReactNode }) {
-  return (
-    <section className={`${style.section} break-inside-avoid`}>
-      <h3 className={`${style.heading} print:text-black`}>{title}</h3>
-      <div className="mt-1.5">{children}</div>
-    </section>
-  );
-}
-
-function Bullets({ text }: { text: string }) {
-  const lines = splitLines(text);
-  if (lines.length <= 1) return <p>{lines[0]}</p>;
-  return (
-    <ul className="list-disc pl-4">
-      {lines.map((l, i) => (
-        <li key={i}>{l}</li>
-      ))}
-    </ul>
-  );
-}
-
-function ResumeSheet({ resume: r, template }: { resume: Resume; template: TemplateKey }) {
-  if (isResumeEmpty(r)) {
-    return (
-      <div className="glass rounded-xl px-6 py-12 text-center print:hidden">
-        <p className="font-semibold">Your resume appears here</p>
-        <p className="mx-auto mt-1 max-w-xs text-sm text-slate-500">Upload a PDF or fill in the form and it lays itself out on one clean A4 page.</p>
-      </div>
-    );
-  }
-
-  const style = SHEET[template];
-  const contact = [r.phone, r.email, r.city, r.link].map((x) => x.trim()).filter(Boolean);
-  const skills = splitList(r.skills);
-  const education = r.education.filter((e) => e.degree.trim() || e.school.trim());
-  const projects = r.projects.filter((p) => p.title.trim() || p.description.trim());
-
-  return (
-    <article
-      aria-label="Resume preview"
-      data-template={template}
-      className={`rounded-xl border border-line bg-white p-6 text-slate-800 print:rounded-none print:border-0 print:p-0 print:text-black print:shadow-none ${style.article}`}
-    >
-      <header className={style.header}>
-        <h2 className={`leading-tight print:text-black ${style.name}`}>{r.name || "Your name"}</h2>
-        {r.headline && <p className="mt-0.5 font-medium text-slate-600 print:text-black">{r.headline}</p>}
-        {contact.length > 0 && <p className="mt-1 break-words text-slate-500 print:text-black">{contact.join("  ·  ")}</p>}
-      </header>
-
-      {r.summary.trim() && (
-        <SheetSection title="Summary" style={style}>
-          <p>{r.summary.trim()}</p>
-        </SheetSection>
-      )}
-
-      {skills.length > 0 && (
-        <SheetSection title="Skills" style={style}>
-          <p>{skills.join(template === "compact" ? ", " : " · ")}</p>
-        </SheetSection>
-      )}
-
-      {education.length > 0 && (
-        <SheetSection title="Education" style={style}>
-          <ul className={template === "compact" ? "grid gap-0.5" : "grid gap-1.5"}>
-            {education.map((e, i) => (
-              <li key={i} className="flex items-baseline justify-between gap-3">
-                <span>
-                  <span className="font-semibold">{e.degree}</span>
-                  {e.school && <span>, {e.school}</span>}
-                  {e.score && <span className="text-slate-500 print:text-black"> · {e.score}</span>}
-                </span>
-                {e.year && <span className="shrink-0 text-slate-500 print:text-black">{e.year}</span>}
-              </li>
-            ))}
-          </ul>
-        </SheetSection>
-      )}
-
-      {projects.length > 0 && (
-        <SheetSection title="Projects" style={style}>
-          <div className={template === "compact" ? "grid gap-1" : "grid gap-2.5"}>
-            {projects.map((p, i) => (
-              <div key={i} className="break-inside-avoid">
-                <p className="font-semibold">{p.title}</p>
-                <Bullets text={p.description} />
-              </div>
-            ))}
-          </div>
-        </SheetSection>
-      )}
-
-      {r.experience.trim() && (
-        <SheetSection title="Experience" style={style}>
-          <Bullets text={r.experience} />
-        </SheetSection>
-      )}
-
-      {r.achievements.trim() && (
-        <SheetSection title="Achievements" style={style}>
-          <Bullets text={r.achievements} />
-        </SheetSection>
-      )}
-    </article>
   );
 }
 
@@ -752,7 +637,7 @@ function StreamStarter({ resume, patch }: { resume: Resume; patch: (p: Partial<R
   const chip = "min-h-9 rounded-full px-3 text-[13px] font-medium transition active:scale-[0.97]";
 
   return (
-    <div className="rounded-2xl bg-royal/5 p-3 print:hidden">
+    <div className="rounded-2xl bg-tint p-3 print:hidden">
       <p className="text-xs font-semibold uppercase tracking-wide text-royal">Stream template</p>
       <div role="group" aria-label="Your stream" className="mt-2 flex flex-wrap gap-1.5">
         {STREAMS.map((s) => (
@@ -773,7 +658,7 @@ function StreamStarter({ resume, patch }: { resume: Resume; patch: (p: Partial<R
           </div>
           {missing.length > 0 && (
             <>
-              <p className="mt-3 text-xs text-slate-500">Panels in this stream look for these. Tap only the ones you really have:</p>
+              <p className="mt-3 text-xs text-slate-600">Panels in this stream look for these. Tap only the ones you really have:</p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {missing.map((s) => (
                   <button key={s} type="button" onClick={() => patch({ skills: [...have, s].join(", ") })} className={`${chip} border border-line bg-white text-slate-700`}>
@@ -783,7 +668,7 @@ function StreamStarter({ resume, patch }: { resume: Resume; patch: (p: Partial<R
               </div>
             </>
           )}
-          <p className="mt-2 text-xs text-slate-400">Replace the [bracketed] parts of the summary with your own details before printing.</p>
+          <p className="mt-2 text-xs text-slate-600">Replace the [bracketed] parts of the summary with your own details before printing.</p>
         </>
       )}
     </div>

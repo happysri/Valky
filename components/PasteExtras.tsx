@@ -20,22 +20,22 @@ export function PasteExtras() {
 
   return (
     <>
-      <section aria-labelledby="pe-feedback" className="glass mt-4 rounded-xl p-4">
+      <section aria-labelledby="pe-feedback" className="card mt-4 rounded-xl p-4">
         <h2 id="pe-feedback" className="text-base font-semibold">
           Attended a drive? Share feedback
         </h2>
-        <p className="mt-0.5 text-sm text-slate-500">Six quick taps help the next candidate, and earn +1 resume download credit.</p>
+        <p className="mt-0.5 text-sm text-slate-600">Six quick taps help the next candidate, and earn +1 resume download credit.</p>
         {eligible.length === 0 ? (
           <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2.5 text-sm text-slate-600">Feedback opens on the day of a drive saved in My Day, from its reporting time.</p>
         ) : (
           <ul className="mt-3 grid gap-2">
             {eligible.map((w) => (
-              <li key={w.id} className="flex items-center gap-3 rounded-lg border border-line px-3 py-2">
+              <li key={w.id} className="grid gap-2 rounded-2xl border border-line p-3">
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{w.company}</span>
-                  <span className="block truncate text-xs text-slate-500">{w.role}</span>
+                  <span className="block break-words text-sm font-semibold">{w.company}</span>
+                  <span className="block break-words text-xs text-slate-600">{w.role}</span>
                 </span>
-                <button type="button" onClick={() => setOpen(w)} className={`${btnGhost} min-h-9 shrink-0`}>
+                <button type="button" onClick={() => setOpen(w)} className={`${btnGhost} min-h-10 w-full`}>
                   <Icon name="chat" className="size-4" />
                   Give feedback
                 </button>
@@ -44,7 +44,7 @@ export function PasteExtras() {
           </ul>
         )}
       </section>
-      <p className="mt-4 text-center text-sm text-slate-500">
+      <p className="mt-4 text-center text-sm text-slate-600">
         Recruiter or HR?{" "}
         <Link href="/post" className="font-semibold text-royal">
           Post a verified walk-in

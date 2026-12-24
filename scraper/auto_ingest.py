@@ -304,6 +304,9 @@ def to_ingest_item(drive: Drive, batch: list[Message], today: date) -> tuple[Opt
         item["landmark"] = drive.landmark.strip()[:200]
     if message.url:
         item["sourceUrl"] = message.url
+    # The post itself: Valky re-checks it for fee wording, shows it in the admin queue and
+    # hashes it, so a student who pastes the same forward costs no AI call.
+    item["sourceText"] = message.text[:6000]
     return item, ""
 
 
@@ -320,6 +323,29 @@ def post_items(url: str, key: str, source: str, items: list[dict]) -> dict:
     if res.status_code != 200:
         sys.exit(f"Valky rejected the batch from {source}: HTTP {res.status_code} {res.text[:300]}")
     return res.json()
+
+
+def already_read(url: str, key: str, messages: list[Message], mark: bool = False) -> list[bool]:
+    """Asks Valky which posts it has read before (it hashes the normalised text). mark=True records them.
+
+    A failure here never stops ingestion: the posts are simply treated as new.
+    """
+    known: list[bool] = []
+    try:
+        for start in range(0, len(messages), 500):
+            chunk = messages[start : start + 500]
+            res = requests.post(
+                url.rstrip("/") + "/seen",
+                json={"texts": [m.text[:6000] for m in chunk], "mark": mark},
+                headers={"Authorization": f"Bearer {key}", "User-Agent": USER_AGENT},
+                timeout=60,
+            )
+            res.raise_for_status()
+            known += [bool(k) for k in res.json()["known"]]
+    except Exception as error:
+        print(f"  ! could not check which posts are already read ({type(error).__name__}); treating all as new")
+        return [False] * len(messages)
+    return known
 
 
 def require(name: str) -> str:
@@ -346,6 +372,15 @@ def main() -> None:
     print(f"{len(messages)} new post(s) in the last {hours:g} hour(s)")
     if not messages:
         return
+
+    # Posts Valky has already read are dropped here, before any AI call is paid for.
+    if not args.dry_run:
+        known = already_read(ingest_url, ingest_key, messages)
+        fresh = [m for m, k in zip(messages, known) if not k]
+        print(f"{len(messages) - len(fresh)} already read (skipped at no AI cost), {len(fresh)} to read")
+        messages = fresh
+        if not messages:
+            return
 
     from google import genai
 
@@ -376,6 +411,12 @@ def main() -> None:
             print(f"  {source}: {result['inserted']} new, {result['duplicates']} already listed, {len(result['invalid'])} rejected")
             for bad in result["invalid"]:
                 print(f"    rejected item {bad['index']}: {bad['error']}")
+            if result.get("quarantined"):
+                print(f"    {result['quarantined']} held back for fee wording")
+    print("Nothing is published yet: approve the new drives at /admin/queue.")
+
+    # Every post that went through the AI is now recorded, including the ones with no drive in them.
+    already_read(ingest_url, ingest_key, messages, mark=True)
 
 
 if __name__ == "__main__":

@@ -2,11 +2,13 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { areaNames, areaPoint } from "@/lib/areas";
 import { transitName } from "@/lib/city";
 import { fitSummary, hasUnstated } from "@/lib/eligibility";
 import { timeWindow } from "@/lib/format";
+import { clockTime, freshCheckIn } from "@/lib/gate";
 import { AUTO_RATE, BIKE_RATE, autoFare, bikeFare, bookRideUrl, formatKm, formatMinutes, mapsPlaceUrl, metroFare, roadKm, travelMinutes } from "@/lib/geo";
 import { EMPTY_IDS, KEYS, toggle, useHydrated, useStored } from "@/lib/hooks";
 import { arrivalByKey } from "@/lib/hubs";
@@ -17,7 +19,7 @@ import { EMPTY_RESUME, basicReview, isResumeEmpty, matchPercent } from "@/lib/re
 import { cooldownFor, reportCount } from "@/lib/survival";
 import { useWalkins } from "@/lib/walkins";
 import type { AttendedHistory, CheckIn, CrowdStatus, Place, Resume, Walkin } from "@/lib/types";
-import { CROWD, Monogram, VerifyBadge, shareCard } from "./CardBits";
+import { CROWD, Monogram, VerifiedStamp, VerifyBadge, shareCard } from "./CardBits";
 import { FeedbackModal, GroundInsights } from "./Feedback";
 import { GateBanner, GateReportButton } from "./Gate";
 import { GateView, OffDayBadge } from "./GateCard";
@@ -50,8 +52,10 @@ export function DriveDrawer() {
   const [tab, setTab] = useState<Tab>("overview");
 
   useEffect(() => {
+    // Only the listing screens open the sheet from a link. Elsewhere (?drive= on Mock Interview,
+    // Resume Studio, Pocket Coach) the parameter picks that screen's drive and must not cover it.
     const fromUrl = new URLSearchParams(window.location.search).get("drive");
-    if (fromUrl) setId(fromUrl);
+    if (fromUrl && ["/", "/walkins"].includes(window.location.pathname)) setId(fromUrl);
     const open = (e: Event) => {
       setTab("overview");
       setId(String((e as CustomEvent<string>).detail));
@@ -59,6 +63,14 @@ export function DriveDrawer() {
     window.addEventListener(OPEN_DRIVE_EVENT, open);
     return () => window.removeEventListener(OPEN_DRIVE_EVENT, open);
   }, []);
+
+  // Following a link inside the sheet (Practise, Tailor resume, Route) goes to that screen, so the sheet gets out of the way.
+  const pathname = usePathname();
+  const lastPath = useRef(pathname);
+  useEffect(() => {
+    if (lastPath.current !== pathname) setId(null);
+    lastPath.current = pathname;
+  }, [pathname]);
 
   const walkin = walkins.find((w) => w.id === id);
   const close = () => setId(null);
@@ -99,7 +111,7 @@ function Panel({ walkin: w, tab, onTab, onClose }: { walkin: Walkin; tab: Tab; o
         animate={{ y: 0 }}
         exit={{ y: "100%" }}
         transition={{ type: "spring", damping: 32, stiffness: 340 }}
-        className="absolute inset-x-0 bottom-0 mx-auto flex h-[92dvh] w-full max-w-md flex-col rounded-t-[2rem] border border-b-0 border-white/80 bg-white/88 shadow-[0_-12px_48px_rgba(15,23,42,0.16),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-2xl"
+        className="absolute inset-x-0 bottom-0 mx-auto flex h-[92dvh] w-full max-w-md flex-col rounded-t-[2rem] border border-b-0 border-line bg-white shadow-[0_-12px_48px_rgba(15,23,42,0.16),inset_0_1px_0_rgba(255,255,255,0.9)]"
       >
         <span aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-slate-200" />
         <header className="border-b border-line px-4 pb-3 pt-2">
@@ -108,11 +120,11 @@ function Panel({ walkin: w, tab, onTab, onClose }: { walkin: Walkin; tab: Tab; o
             <div className="min-w-0 flex-1">
               <h2 className="text-lg font-semibold leading-snug">{w.role}</h2>
               <p className="text-sm text-slate-600">{w.company}</p>
-              <p className="mt-0.5 text-[13px] text-slate-500">
+              <p className="mt-0.5 text-[13px] text-slate-600">
                 {w.area} · {timeWindow(w)} · <DayLabel offset={w.dayOffset} />
               </p>
             </div>
-            <button ref={closeRef} type="button" onClick={onClose} aria-label="Close" className="-mr-1 flex size-10 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100">
+            <button ref={closeRef} type="button" onClick={onClose} aria-label="Close" className="-mr-1 flex size-10 shrink-0 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100">
               <Icon name="x" />
             </button>
           </div>
@@ -137,9 +149,9 @@ function Panel({ walkin: w, tab, onTab, onClose }: { walkin: Walkin; tab: Tab; o
               aria-selected={tab === tb.key}
               aria-controls="drawer-panel"
               onClick={() => onTab(tb.key)}
-              className={`relative min-h-9 flex-1 rounded-full px-2 text-[12.5px] font-semibold leading-tight ${tab === tb.key ? "text-white" : "bg-slate-900/5 text-slate-600"}`}
+              className={`relative min-h-9 flex-1 rounded-full px-2 text-[12.5px] font-semibold leading-tight ${tab === tb.key ? "bg-royal text-white" : "bg-slate-100 text-slate-600"}`}
             >
-              {tab === tb.key && <motion.span layoutId="sheet-lens" transition={{ type: "spring", stiffness: 380, damping: 30 }} className="absolute inset-0 rounded-full bg-royal shadow-[0_4px_14px_rgba(30,64,175,0.3)]" />}
+              {tab === tb.key && <motion.span layoutId="sheet-lens" transition={{ type: "spring", stiffness: 380, damping: 30 }} className="absolute inset-0 rounded-full bg-royal" />}
               <span className="relative">{t(tb.label)}</span>
             </button>
           ))}
@@ -168,7 +180,7 @@ function Panel({ walkin: w, tab, onTab, onClose }: { walkin: Walkin; tab: Tab; o
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-5">
-      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</h3>
+      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600">{title}</h3>
       {children}
     </section>
   );
@@ -181,9 +193,9 @@ function RowButton({ icon, children, onClick, hint }: { icon: IconName; children
       <Icon name={icon} className="size-5 shrink-0 text-royal" />
       <span className="min-w-0 flex-1">
         {children}
-        {hint && <span className="block text-xs font-normal text-slate-500">{hint}</span>}
+        {hint && <span className="block text-xs font-normal text-slate-600">{hint}</span>}
       </span>
-      <Icon name="chevron" className="size-4 shrink-0 -rotate-90 text-slate-400" />
+      <Icon name="chevron" className="size-4 shrink-0 -rotate-90 text-slate-600" />
     </button>
   );
 }
@@ -201,8 +213,8 @@ function DetailsTab({ walkin: w, saved, onReminders }: { walkin: Walkin; saved: 
   const pass = passes[w.id];
 
   const facts: [string, ReactNode][] = [
-    ["When", <><span className="font-medium">{timeWindow(w)}</span> · <DayLabel offset={w.dayOffset} />{isMultiDay(w) && <span className="block text-slate-500">{megaLabel(w)}</span>}</>],
-    ["Address", <>{w.venue}<span className="block text-slate-500">{w.landmark}</span></>],
+    ["When", <><span className="font-medium">{timeWindow(w)}</span> · <DayLabel offset={w.dayOffset} />{isMultiDay(w) && <span className="block text-slate-600">{megaLabel(w)}</span>}</>],
+    ["Address", <>{w.venue}<span className="block text-slate-600">{w.landmark}</span></>],
     ["Rounds", <Rounds rounds={w.rounds} />],
     [
       "Eligibility",
@@ -215,7 +227,7 @@ function DetailsTab({ walkin: w, saved, onReminders }: { walkin: Walkin; saved: 
             </span>
           ))}
         </span>
-        {hasUnstated(fit) && <span className="mt-1 block text-xs text-slate-500">Not stated means the listing is silent: confirm with HR before you travel.</span>}
+        {hasUnstated(fit) && <span className="mt-1 block text-xs text-slate-600">Not stated means the listing is silent: confirm with HR before you travel.</span>}
       </>,
     ],
     ["Salary", w.salary],
@@ -233,12 +245,13 @@ function DetailsTab({ walkin: w, saved, onReminders }: { walkin: Walkin; saved: 
         {hydrated && cooldownFor(w, history, new Date()) && <CooldownBadge />}
         <OffDayBadge walkin={w} />
       </div>
-      {w.community && <p className="mt-2 text-xs text-slate-500">Pasted from an outside post, not verified by Valky. Check the post for the exact address.</p>}
+      <VerifiedStamp walkin={w} className="mt-2" />
+      {w.community && <p className="mt-2 text-xs text-slate-600">Pasted from an outside post, not verified by Valky. Check the post for the exact address.</p>}
 
       <dl className="mt-4 grid gap-2.5 text-sm">
         {facts.map(([label, value]) => (
           <div key={label} className="grid grid-cols-[5.5rem_1fr] gap-2">
-            <dt className="text-slate-500">{label}</dt>
+            <dt className="text-slate-600">{label}</dt>
             <dd>{value}</dd>
           </div>
         ))}
@@ -337,21 +350,21 @@ function TravelTab({ walkin: w }: { walkin: Walkin }) {
                   ["Auto", autoFare(km), `₹${AUTO_RATE}/km`],
                 ] as const
               ).map(([label, fare, basis], i) => (
-                <div key={label} className={`rounded-lg border p-2.5 text-center tabular-nums ${i === 0 ? "border-transit/40 bg-sky-50" : "border-line"}`}>
-                  <dt className="text-xs font-semibold text-slate-500">{label}</dt>
-                  <dd className={`text-lg font-bold ${i === 0 ? "text-transit" : ""}`}>₹{fare}</dd>
-                  <dd className="text-[11px] text-slate-400">{basis}</dd>
+                <div key={label} className={`rounded-lg border p-2.5 text-center tabular-nums ${i === 0 ? "border-emerald-200 bg-emerald-50" : "border-line"}`}>
+                  <dt className="text-xs font-semibold text-slate-600">{label}</dt>
+                  <dd className={`num text-lg font-bold ${i === 0 ? "text-verified-ink" : ""}`}>₹{fare}</dd>
+                  <dd className="text-[11px] text-slate-600">{basis}</dd>
                 </div>
               ))}
             </dl>
-            <p className="mt-2 text-xs text-slate-400">Estimates from straight-line distance × 1.35. Actual fares vary with route, traffic and surge.</p>
+            <p className="mt-2 text-xs text-slate-600">Estimates from straight-line distance × 1.35. Actual fares vary with route, traffic and surge.</p>
           </>
         ) : (
           <p className="text-sm text-slate-600">Choose where you start from to see fares.</p>
         )}
         {!arrival && (
           <label className="mt-2 flex items-center gap-2 text-sm">
-            <span className="shrink-0 text-slate-500">From</span>
+            <span className="shrink-0 text-slate-600">From</span>
             <select value={home} onChange={(e) => setHome(e.target.value)} aria-label="Your PG or hostel area" className="min-h-10 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-medium">
               <option value="">Choose your PG / hostel area…</option>
               {areaNames().map((a) => (
@@ -371,7 +384,7 @@ function TravelTab({ walkin: w }: { walkin: Walkin }) {
           </p>
         )}
         <p className="mt-3 flex items-center gap-2 text-sm text-slate-600">
-          <Icon name="route" className="size-4 shrink-0 text-slate-400" />
+          <Icon name="route" className="size-4 shrink-0 text-slate-600" />
           <span>
             <HubLine walkin={w} />
           </span>
@@ -392,7 +405,7 @@ function TravelTab({ walkin: w }: { walkin: Walkin }) {
 
       <PlaceList title="Print shops nearby" places={prints} empty="No print shops listed near this venue yet." />
       <PlaceList title={`Budget food nearby (under ₹${FOOD_MAX_PRICE})`} places={food} empty="No budget food spots listed near this venue yet." />
-      <p className="mt-2 text-xs text-slate-400">Sample places for this demo. Check opening hours before you rely on them.</p>
+      <p className="mt-2 text-xs text-slate-600">Sample places for this demo. Check opening hours before you rely on them.</p>
     </>
   );
 }
@@ -401,7 +414,7 @@ function PlaceList({ title, places, empty }: { title: string; places: { place: P
   return (
     <Block title={title}>
       {places.length === 0 ? (
-        <p className="text-sm text-slate-500">{empty}</p>
+        <p className="text-sm text-slate-600">{empty}</p>
       ) : (
         <ul className="grid gap-2">
           {places.map(({ place: p, km }) => (
@@ -409,8 +422,8 @@ function PlaceList({ title, places, empty }: { title: string; places: { place: P
               <a href={mapsPlaceUrl(p)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-lg border border-line px-3 py-2.5 hover:bg-slate-50">
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold">{p.name}</span>
-                  <span className="block text-xs text-slate-500">
-                    {p.detail} · {p.hours}
+                  <span className="block text-xs text-slate-600">
+                    <span translate="no">{p.detail} · {p.hours}</span>
                   </span>
                 </span>
                 <span className="shrink-0 text-xs font-semibold text-slate-600">≈ {formatKm(km)}</span>
@@ -428,11 +441,10 @@ function PlaceList({ title, places, empty }: { title: string; places: { place: P
 function PrepTab({ walkin: w }: { walkin: Walkin }) {
   const [stored] = useStored<Resume>(KEYS.resume, EMPTY_RESUME);
   const resume = useMemo(() => ({ ...EMPTY_RESUME, ...stored }), [stored]);
-  const [practice, setPractice] = useState<"jam" | "typing" | null>(null);
+  const [practice, setPractice] = useState(false);
   const empty = isResumeEmpty(resume);
   const match = matchPercent(resume, w.skills);
   const review = useMemo(() => (empty ? null : basicReview(resume, { role: w.role, company: w.company, skills: w.skills })), [empty, resume, w]);
-  const hasTyping = w.rounds.some((r) => /typing/i.test(r));
 
   return (
     <>
@@ -451,7 +463,7 @@ function PrepTab({ walkin: w }: { walkin: Walkin }) {
             </p>
             {review.missingKeywords.length > 0 && (
               <p className="mt-2 text-sm">
-                <span className="text-slate-500">Add if you have them: </span>
+                <span className="text-slate-600">Add if you have them: </span>
                 {review.missingKeywords.map((k) => (
                   <span key={k} className="mr-1 mt-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800">
                     {k}
@@ -467,7 +479,7 @@ function PrepTab({ walkin: w }: { walkin: Walkin }) {
                 </li>
               ))}
             </ul>
-            <p className="mt-1.5 text-xs text-slate-400">Built-in checks on this phone. The AI review on the resume page reads it in full.</p>
+            <p className="mt-1.5 text-xs text-slate-600">Built-in checks on this phone. The AI review on the resume page reads it in full.</p>
           </>
         )}
         <Link href={`/resume?drive=${w.id}`} className={`${btnGhost} mt-3 min-h-10 w-full`}>
@@ -482,23 +494,20 @@ function PrepTab({ walkin: w }: { walkin: Walkin }) {
 
       <Block title="Practice">
         <div className="grid gap-2">
-          <RowButton icon="mic" hint="Speak on a random topic for 60 seconds." onClick={() => setPractice("jam")}>
+          <RowButton icon="mic" hint="Speak on a random topic for 60 seconds." onClick={() => setPractice(true)}>
             JAM Practice
-          </RowButton>
-          <RowButton icon="grid" hint={hasTyping ? "This drive lists a typing round." : "60-second speed and accuracy test."} onClick={() => setPractice("typing")}>
-            Typing Practice
           </RowButton>
           <Link href={`/interview?drive=${w.id}`} className={rowBtn}>
             <Icon name="chat" className="size-5 shrink-0 text-royal" />
             <span className="min-w-0 flex-1">
               AI Mock Interview
-              <span className="block text-xs font-normal text-slate-500">Flashcards and a five-question round for this role.</span>
+              <span className="block text-xs font-normal text-slate-600">Flashcards and a five-question round for this role.</span>
             </span>
-            <Icon name="chevron" className="size-4 shrink-0 -rotate-90 text-slate-400" />
+            <Icon name="chevron" className="size-4 shrink-0 -rotate-90 text-slate-600" />
           </Link>
         </div>
       </Block>
-      {practice && <QueuePractice startWith={practice} onClose={() => setPractice(null)} />}
+      {practice && <QueuePractice onClose={() => setPractice(false)} />}
     </>
   );
 }
@@ -511,7 +520,8 @@ function LiveTab({ walkin: w }: { walkin: Walkin }) {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const hydrated = useHydrated();
   const isToday = w.dayOffset === 0;
-  const mine = hydrated && checkins[w.id]?.day === todayKey() ? checkins[w.id] : null;
+  // A check-in describes the gate for an hour; after that it is dropped and the last known status shows again.
+  const mine = hydrated ? freshCheckIn(checkins[w.id], todayKey(), Date.now()) : null;
   const crowd: CrowdStatus = mine?.status ?? w.crowd;
 
   return (
@@ -523,7 +533,7 @@ function LiveTab({ walkin: w }: { walkin: Walkin }) {
               <span className={`size-1.5 rounded-full ${CROWD[crowd].dot}`} />
               {CROWD[crowd].label}
             </span>
-            <span className="text-slate-500">{mine ? "Your check-in today" : "Last known status"}</span>
+            <span className="text-slate-600">{mine?.at ? `Your check-in at ${clockTime(new Date(mine.at).toISOString())} · clears after 60 min` : "Last known status"}</span>
           </p>
         ) : (
           <p className="text-sm text-slate-600">Live status opens on the day of the drive.</p>
@@ -531,14 +541,14 @@ function LiveTab({ walkin: w }: { walkin: Walkin }) {
         <GateBanner walkin={w} className="mt-3" />
         {isToday && (
           <div role="group" aria-label={`Crowd status at ${w.company}`} className="mt-3">
-            <p className="mb-1.5 text-xs text-slate-500">At the venue? Tell others what you see:</p>
+            <p className="mb-1.5 text-xs text-slate-600">At the venue? Tell others what you see:</p>
             <div className="grid grid-cols-3 gap-2">
               {(Object.keys(CROWD) as CrowdStatus[]).map((status) => (
                 <button
                   key={status}
                   type="button"
                   aria-pressed={mine?.status === status}
-                  onClick={() => setCheckins((c) => ({ ...c, [w.id]: { status, day: todayKey() } }))}
+                  onClick={() => setCheckins((c) => ({ ...c, [w.id]: { status, day: todayKey(), at: Date.now() } }))}
                   className={`min-h-10 rounded-lg px-1 text-[13px] font-semibold ${CROWD[status].pill} ${mine?.status === status ? "ring-2 ring-ink/30" : ""}`}
                 >
                   {CROWD[status].label}
@@ -548,7 +558,7 @@ function LiveTab({ walkin: w }: { walkin: Walkin }) {
           </div>
         )}
         <GateReportButton walkin={w} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-slate-300 px-4 text-sm font-semibold disabled:opacity-100" />
-        <p className="mt-2 text-xs text-slate-400">A candidate alert needs 3 separate reports within 45 minutes. Valky never marks a drive as cancelled.</p>
+        <p className="mt-2 text-xs text-slate-600">A candidate alert needs 3 separate reports within 45 minutes and clears itself 60 minutes after the last one. Valky never marks a drive as cancelled.</p>
       </Block>
 
       <Block title="If this one does not work out">

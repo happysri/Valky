@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { flashcardsFor, practiceQuestions, practiceScore } from "@/lib/flashcards";
+import { reviewAnswer, roundSummary, type Review } from "@/lib/coach";
+import { flashcardsFor, practiceQuestions } from "@/lib/flashcards";
 import { EMPTY_IDS, KEYS, readStored, useConsent, useOnline, useStored, writeStored } from "@/lib/hooks";
 import { MAX_MOCKS, NO_MOCKS } from "@/lib/progress";
 import { EMPTY_RESUME } from "@/lib/review";
 import { inStream, streamOf } from "@/lib/streams";
 import { useWalkins } from "@/lib/walkins";
 import type { Resume, Walkin } from "@/lib/types";
+import { MicButton } from "./Dictation";
 import { useInsights } from "./Feedback";
 import { FrameHelper } from "./Ground";
 import { Icon } from "./icons";
@@ -47,7 +49,7 @@ export function InterviewView() {
 
       <label className="mb-3 block">
         <span className="mb-1.5 block text-sm font-medium text-slate-600">Company and role</span>
-        <select value={walkin.id} onChange={(e) => setPicked(e.target.value)} className={`${inputCls} glass`}>
+        <select value={walkin.id} onChange={(e) => setPicked(e.target.value)} className={`${inputCls} card`}>
           {planned.length > 0 && (
             <optgroup label="Your day plan">
               {planned.map((w) => (
@@ -71,7 +73,7 @@ export function InterviewView() {
         {(
           [
             ["cards", "Quick Flashcards", "Instant · Offline"],
-            ["live", "Live AI Mock Round", "5 questions · Scored"],
+            ["live", "Mock Round", "5 questions · Scored"],
           ] as const
         ).map(([value, label, hint]) => (
           <button
@@ -80,7 +82,7 @@ export function InterviewView() {
             role="tab"
             aria-selected={mode === value}
             onClick={() => setMode(value)}
-            className={`min-h-14 rounded-xl px-2 transition ${mode === value ? "bg-white text-ink shadow-sm" : "text-slate-500"}`}
+            className={`min-h-14 rounded-xl px-2 transition ${mode === value ? "bg-white text-ink shadow-sm" : "text-slate-600"}`}
           >
             <span className="block text-sm font-semibold">{label}</span>
             <span className="block text-[11px]">{hint}</span>
@@ -91,20 +93,20 @@ export function InterviewView() {
       <button
         type="button"
         onClick={() => setQueueOpen(true)}
-        className="glass mb-4 flex min-h-14 w-full items-center gap-3 rounded-xl px-4 text-left transition active:scale-[0.99]"
+        className="card mb-4 flex min-h-14 w-full items-center gap-3 rounded-xl px-4 text-left transition active:scale-[0.99]"
       >
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-royal/10 text-royal">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-tint text-royal">
           <Icon name="clock" className="size-5" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold">Queue Practice</span>
-          <span className="block truncate text-xs text-slate-500">
-            60-second JAM topics and a typing speed test{walkin.rounds.length > 0 && ` · ${walkin.rounds.join(" • ")}`}
+          <span className="line-clamp-2 break-words text-xs text-slate-600">
+            60-second JAM topics, scored for pace and fillers{walkin.rounds.length > 0 && ` · ${walkin.rounds.join(" • ")}`}
           </span>
         </span>
-        <Icon name="chevron" className="size-4 shrink-0 -rotate-90 text-slate-400" />
+        <Icon name="chevron" className="size-4 shrink-0 -rotate-90 text-slate-600" />
       </button>
-      {queueOpen && <QueuePractice onClose={() => setQueueOpen(false)} startWith={walkin.rounds.some((r) => /typing/i.test(r)) && !walkin.rounds[0]?.match(/jam/i) ? "typing" : "jam"} />}
+      {queueOpen && <QueuePractice onClose={() => setQueueOpen(false)} />}
 
       {/* Keyed by walk-in so switching company starts fresh. */}
       {mode === "cards" ? <Flashcards key={walkin.id} walkin={walkin} /> : <LiveRound key={walkin.id} walkin={walkin} />}
@@ -126,12 +128,12 @@ function Flashcards({ walkin }: { walkin: Walkin }) {
   };
 
   return (
-    <section aria-label="Flashcards" className="glass rounded-xl p-5">
+    <section aria-label="Flashcards" className="card rounded-xl p-5">
       <div className="flex items-center justify-between gap-3">
-        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${card.tag === "HR" ? "bg-violet-50 text-violet-700" : "bg-royal/10 text-royal"}`}>
+        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${card.tag === "HR" ? "bg-tint text-royal" : "bg-tint text-royal"}`}>
           {card.tag === "HR" ? "HR" : "Role-specific"}
         </span>
-        <span className="text-sm font-medium text-slate-500" aria-live="polite">
+        <span className="text-sm font-medium text-slate-600" aria-live="polite">
           {index + 1} / {cards.length}
         </span>
       </div>
@@ -139,11 +141,11 @@ function Flashcards({ walkin }: { walkin: Walkin }) {
         <div className="h-full rounded-full bg-royal transition-all" style={{ width: `${((index + 1) / cards.length) * 100}%` }} />
       </div>
 
-      <h2 className="mt-5 text-xl font-semibold leading-snug">{card.question}</h2>
+      <h2 translate="no" className="mt-5 text-xl font-semibold leading-snug">{card.question}</h2>
 
       <div className="mt-4 min-h-32" aria-live="polite">
         {revealed ? (
-          <p className="rounded-2xl bg-white p-4 text-[15px] leading-relaxed text-slate-700">{card.answer}</p>
+          <p translate="no" className="rounded-2xl bg-white p-4 text-[15px] leading-relaxed text-slate-700">{card.answer}</p>
         ) : (
           <button
             type="button"
@@ -169,7 +171,7 @@ function Flashcards({ walkin }: { walkin: Walkin }) {
 
 /* ---------- Live round ---------- */
 
-type Turn = { question: string; answer: string; score: number; tip: string };
+type Turn = { question: string; answer: string; score: number; tip: string; review?: Review };
 type Round =
   | { status: "idle" }
   | { status: "loading"; turns: Turn[]; question: string | null }
@@ -190,6 +192,18 @@ function LiveRound({ walkin }: { walkin: Walkin }) {
   const [round, setRound] = useState<Round>({ status: "idle" });
   /** null = live AI. Otherwise the reason this round is running as offline practice. */
   const [practiceReason, setPracticeReason] = useState<string | null>(null);
+  /** Whether this server has the AI interviewer connected. null until the check returns. */
+  const [live, setLive] = useState<boolean | null>(null);
+  useEffect(() => {
+    let on = true;
+    fetch("/api/interview")
+      .then((r) => (r.ok ? r.json() : { live: false }))
+      .then((d: { live?: boolean }) => on && setLive(Boolean(d.live)))
+      .catch(() => on && setLive(false));
+    return () => {
+      on = false;
+    };
+  }, []);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -226,8 +240,9 @@ function LiveRound({ walkin }: { walkin: Walkin }) {
   const start = async () => {
     setError(null);
     setDraft("");
-    if (!consent.granted) return startPractice("Live AI needs your privacy consent (Profile > Account & Privacy).");
-    if (!online) return startPractice("You are offline.");
+    if (!online) return startPractice("You are offline, so this round runs on your phone.");
+    if (!live) return startPractice("");
+    if (!consent.granted) return startPractice("The AI interviewer needs your privacy consent (Profile > Account & Privacy), so this round runs on your phone.");
     setPracticeReason(null);
     setRound({ status: "loading", turns: [], question: null });
     try {
@@ -236,7 +251,7 @@ function LiveRound({ walkin }: { walkin: Walkin }) {
       setRound({ status: "asking", turns: [], question: reply.nextQuestion });
     } catch (e) {
       const code = (e as { code?: string }).code;
-      startPractice(code === "not_configured" ? "Live AI is not connected yet." : "Could not reach the AI service.");
+      startPractice(code === "not_configured" ? "" : "Could not reach the AI interviewer, so this round runs on your phone.");
     }
   };
 
@@ -249,12 +264,13 @@ function LiveRound({ walkin }: { walkin: Walkin }) {
     setError(null);
 
     if (practiceReason !== null) {
-      const next = [...turns, { question, answer, ...practiceScore(answer) }];
+      const review = reviewAnswer(question, answer, walkin);
+      const next: Turn[] = [...turns, { question, answer, score: review.score, tip: review.tip, review }];
       setDraft("");
       if (next.length >= TOTAL) logMockRound();
       setRound(
         next.length >= TOTAL
-          ? { status: "done", turns: next, summary: "Practice round complete. Connect the live AI round for feedback on what you actually said." }
+          ? { status: "done", turns: next, summary: roundSummary(next.flatMap((t) => (t.review ? [t.review] : []))) }
           : { status: "asking", turns: next, question: offlineQuestions[next.length] },
       );
       return;
@@ -280,13 +296,13 @@ function LiveRound({ walkin }: { walkin: Walkin }) {
 
   if (round.status === "idle") {
     return (
-      <section className="glass rounded-xl p-5 text-center">
-        <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-royal/10 text-royal">
+      <section className="card rounded-xl p-5 text-center">
+        <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-tint text-royal">
           <Icon name="sparkle" className="size-7" />
         </span>
         <h2 className="mt-3 text-lg font-semibold">Five questions for {walkin.company}</h2>
-        <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500">
-          Tailored to your resume and the {walkin.role} role. You get a score out of 10 and one tip after every answer.
+        <p className="mx-auto mt-1 max-w-sm text-sm text-slate-600">
+          Asked for the {walkin.role} role. Type or speak each answer; you get a score out of 10, what you covered, what you missed and how a strong answer is built.
         </p>
         {groundQuestions.length > 0 && (
           <p className="mx-auto mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
@@ -297,15 +313,21 @@ function LiveRound({ walkin }: { walkin: Walkin }) {
         <button type="button" onClick={start} className={`${btnPrimary} mt-5 w-full`}>
           Start mock round
         </button>
-        {!consent.granted && (
-          <p className="mt-3 text-xs text-slate-500">
-            Live AI sends your resume and answers to the AI service, so it needs your consent.{" "}
-            <Link href="/profile" className="font-semibold text-royal">
-              Open Profile Settings
-            </Link>
-            . Without it you get an offline practice round.
-          </p>
-        )}
+        <p data-testid="round-engine" className="mt-3 text-xs text-slate-600">
+          {live
+            ? consent.granted
+              ? "AI interviewer: questions follow your resume and your answers. Your resume and answers are sent to the AI service."
+              : "The AI interviewer needs your privacy consent because it sends your resume and answers to the AI service. Without it, Valky Coach runs the round on your phone."
+            : "Valky Coach runs this round on your phone: nothing is sent anywhere."}
+          {live && !consent.granted && (
+            <>
+              {" "}
+              <Link href="/profile" className="font-semibold text-royal">
+                Open Profile Settings
+              </Link>
+            </>
+          )}
+        </p>
       </section>
     );
   }
@@ -314,11 +336,10 @@ function LiveRound({ walkin }: { walkin: Walkin }) {
   const average = turns.length ? turns.reduce((sum, t) => sum + t.score, 0) / turns.length : 0;
 
   return (
-    <section aria-label="Mock interview" className="glass rounded-xl p-4">
+    <section aria-label="Mock interview" className="card rounded-xl p-4">
       {practiceReason !== null && (
-        <p className="mb-3 rounded-2xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          <strong className="font-semibold">Offline practice round.</strong> {practiceReason} Scores here only check length and
-          structure, not whether your answer is right.
+        <p data-testid="coach-banner" className="mb-3 rounded-2xl bg-tint px-3 py-2 text-[13px] text-slate-700">
+          <strong className="font-semibold text-ink">Valky Coach round.</strong> {practiceReason} Feedback checks the points a panel listens for, your structure, specifics and delivery. It cannot verify facts.
         </p>
       )}
 
@@ -334,14 +355,15 @@ function LiveRound({ walkin }: { walkin: Walkin }) {
               </span>
               <p className="text-sm text-slate-700">{t.tip}</p>
             </div>
+            {t.review && <ReviewCard review={t.review} />}
           </div>
         ))}
 
         {round.status !== "done" && round.question && <Question number={turns.length + 1} text={round.question} />}
-        {round.status === "loading" && <p className="text-sm text-slate-500">{round.question ? "Scoring your answer…" : "Preparing your first question…"}</p>}
+        {round.status === "loading" && <p className="text-sm text-slate-600">{round.question ? "Scoring your answer…" : "Preparing your first question…"}</p>}
 
         {round.status === "done" && (
-          <div className="rounded-2xl bg-royal/10 p-4 text-center">
+          <div className="rounded-2xl bg-tint p-4 text-center">
             <p className="text-xs font-semibold uppercase tracking-wide text-royal">Round complete</p>
             <p className="mt-1 text-3xl font-bold text-royal">
               {average.toFixed(1)}
@@ -371,10 +393,13 @@ function LiveRound({ walkin }: { walkin: Walkin }) {
               rows={4}
               maxLength={3000}
               disabled={round.status === "loading"}
-              placeholder="Type your answer as you would say it"
+              placeholder="Type your answer as you would say it, or tap Speak"
               className={`${inputCls} resize-y`}
             />
           </label>
+          <div className="mt-2">
+            <MicButton value={draft} onText={setDraft} disabled={round.status === "loading"} />
+          </div>
           <button type="submit" disabled={round.status === "loading" || !draft.trim()} className={`${btnPrimary} mt-2 w-full`}>
             {turns.length + 1 >= TOTAL ? "Submit final answer" : "Submit answer"}
           </button>
@@ -391,14 +416,52 @@ function LiveRound({ walkin }: { walkin: Walkin }) {
 function Question({ number, text }: { number: number; text: string }) {
   return (
     <div className="max-w-[92%]">
-      <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
+      <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-600">
         Question {number} of {TOTAL}
       </p>
-      <p className="rounded-2xl rounded-bl-md bg-slate-100 px-3.5 py-2.5 text-[15px] font-medium text-ink">{text}</p>
+      <p translate="no" className="rounded-2xl rounded-bl-md bg-slate-100 px-3.5 py-2.5 text-[15px] font-medium text-ink">{text}</p>
     </div>
   );
 }
 
 function scoreTone(score: number) {
   return score >= 8 ? "bg-emerald-100 text-emerald-800" : score >= 5 ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-800";
+}
+
+/** The coach's breakdown of one answer: four bars, what worked, what to fix, and the outline of a strong answer. */
+function ReviewCard({ review }: { review: Review }) {
+  return (
+    <div data-testid="review" className="rounded-2xl bg-white p-3">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+        {review.parts.map((p) => (
+          <div key={p.label}>
+            <dt className="flex justify-between text-[11px] font-semibold text-slate-600">
+              {p.label} <span className="tabular-nums text-ink">{p.value}%</span>
+            </dt>
+            <dd className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-200">
+              <span className={`block h-full rounded-full ${p.value >= 70 ? "bg-verified" : p.value >= 40 ? "bg-amber-500" : "bg-red-500"}`} style={{ width: `${Math.max(4, p.value)}%` }} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <ul className="mt-2.5 grid gap-1 text-[13px]">
+        {review.good.map((g) => (
+          <li key={g} className="flex gap-1.5 text-emerald-800">
+            <Icon name="check" className="mt-0.5 size-4 shrink-0" />
+            {g}
+          </li>
+        ))}
+        {review.fix.slice(1).map((f) => (
+          <li key={f} className="flex gap-1.5 text-slate-700">
+            <Icon name="sparkle" className="mt-0.5 size-4 shrink-0 text-royal" />
+            {f}
+          </li>
+        ))}
+      </ul>
+      <details className="mt-2 border-t border-line pt-1.5">
+        <summary className="flex min-h-9 cursor-pointer items-center text-[13px] font-semibold text-royal">How a strong answer is built</summary>
+        <p className="pb-1 text-[13px] leading-relaxed text-slate-700">{review.outline}</p>
+      </details>
+    </div>
+  );
 }

@@ -40,8 +40,8 @@ export function InstallButton({ compact = false }: { compact?: boolean }) {
       onClick={install}
       className={
         compact
-          ? "inline-flex min-h-9 items-center gap-1.5 rounded-full bg-royal/10 px-3 text-xs font-semibold text-royal active:scale-95"
-          : "inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-royal/10 px-4 text-sm font-semibold text-royal transition hover:bg-royal/15"
+          ? "inline-flex min-h-9 items-center gap-1.5 rounded-full bg-tint px-3 text-xs font-semibold text-royal active:scale-95"
+          : "inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-tint px-4 text-sm font-semibold text-royal transition hover:bg-tint"
       }
     >
       <Icon name="download" className="size-4" />

@@ -14,7 +14,7 @@ const NO_STATUS: StatusMap = {};
 
 const STATUSES: { value: Status; label: string; tone: string }[] = [
   { value: "saved", label: "Saved", tone: "text-royal" },
-  { value: "attended", label: "Attended", tone: "text-violet-700" },
+  { value: "attended", label: "Attended", tone: "text-royal" },
   { value: "shortlisted", label: "Shortlisted", tone: "text-emerald-700" },
 ];
 
@@ -97,7 +97,7 @@ export function StatusControl({ walkin: w }: { walkin: Walkin }) {
               type="button"
               aria-pressed={on}
               onClick={() => setStatus(w, s.value)}
-              className={`min-h-8 rounded-full px-3 text-[13px] font-semibold transition ${on ? `bg-white shadow-sm ${s.tone}` : "text-slate-500"}`}
+              className={`min-h-8 rounded-full px-3 text-[13px] font-semibold transition ${on ? `bg-white shadow-sm ${s.tone}` : "text-slate-600"}`}
             >
               {s.label}
             </button>
@@ -108,7 +108,7 @@ export function StatusControl({ walkin: w }: { walkin: Walkin }) {
         <div role="group" aria-label={`Result at ${w.company}`} className="flex flex-wrap items-center gap-1.5">
           {(
             [
-              ["final", "Reached final round", Boolean(journey[w.id]?.finalAt), "border-emerald-600 bg-emerald-600 text-white"],
+              ["final", "Reached final round", Boolean(journey[w.id]?.finalAt), "border-emerald-700 bg-emerald-700 text-white"],
               ["rejected", "Not Selected", Boolean(journey[w.id]?.rejectedAt), "border-slate-700 bg-slate-700 text-white"],
             ] as const
           ).map(([mark, label, on, tone]) => (

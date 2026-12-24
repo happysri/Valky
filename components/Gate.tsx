@@ -4,7 +4,7 @@ import { transitName } from "@/lib/city";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { time12 } from "@/lib/format";
-import { NO_GATE_STATUS, REPORTS_NEEDED, WINDOW_MIN, alertText, clockTime, gateReportable, hhmmOf, type GateStatus } from "@/lib/gate";
+import { NO_GATE_STATUS, REPORTS_NEEDED, WINDOW_MIN, alertText, clockTime, freshCheckIn, gateReportable, hhmmOf, pruneStatus, type GateStatus } from "@/lib/gate";
 import { filledText } from "@/lib/feedback";
 import { bikeFare, formatKm, metroFare } from "@/lib/geo";
 import { dayNumber, runsOn } from "@/lib/multiday";
@@ -59,7 +59,10 @@ function getFix(): Promise<Fix | null> {
 
 export function GateProvider({ children }: { children: ReactNode }) {
   const auth = useAuth();
-  const [status, setStatus] = useState<GateStatus>(NO_GATE_STATUS);
+  const [fetched, setStatus] = useState<GateStatus>(NO_GATE_STATUS);
+  // Alerts lapse 60 minutes after the last report, even when the phone could not refetch (offline).
+  const [clock, setClock] = useState(0);
+  const status = useMemo(() => (clock ? pruneStatus(fetched, clock) : fetched), [fetched, clock]);
   const [live, setLive] = useState<boolean | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, Note>>({});
@@ -85,7 +88,11 @@ export function GateProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void load();
-    const timer = window.setInterval(() => void load(), POLL_MS);
+    setClock(Date.now());
+    const timer = window.setInterval(() => {
+      setClock(Date.now());
+      void load();
+    }, POLL_MS);
     const wake = () => void load();
     window.addEventListener("focus", wake);
     window.addEventListener("online", wake);
@@ -103,7 +110,7 @@ export function GateProvider({ children }: { children: ReactNode }) {
       const note = (tone: Note["tone"], text: string) => setNotes((n) => ({ ...n, [w.id]: { tone, text } }));
       if (auth.status === "anon") return auth.openAuth();
       if (auth.status !== "user" || !auth.user) {
-        return note("warn", "Gate reports need accounts, which are not connected on this server yet.");
+        return note("warn", "Gate reports open soon. Until then, check the company's own post before you travel.");
       }
       setBusy(w.id);
       try {
@@ -153,7 +160,7 @@ export function GateProvider({ children }: { children: ReactNode }) {
   );
 }
 
-const amberGlass = "rounded-2xl border border-amber-300/60 bg-amber-50/80 backdrop-blur-xl";
+const amberGlass = "rounded-2xl border border-amber-300/60 bg-amber-50";
 
 /**
  * Everything a drive shows about its gate: the candidate alert with the "still open"
@@ -207,7 +214,7 @@ export function GateBanner({ walkin: w, className = "" }: { walkin: Walkin; clas
         </p>
       )}
       {note && (
-        <p role={note.tone === "warn" ? "alert" : "status"} className={`px-1 text-xs ${note.tone === "warn" ? "text-amber-800" : "text-slate-500"}`}>
+        <p role={note.tone === "warn" ? "alert" : "status"} className={`px-1 text-xs ${note.tone === "warn" ? "text-amber-800" : "text-slate-600"}`}>
           {note.text}
         </p>
       )}
@@ -250,10 +257,7 @@ function PivotCard({ status }: { status: GateStatus }) {
     if (!closed) return null;
     const now = new Date();
     const today = now.toDateString();
-    const crowdOf = (w: Walkin): CrowdStatus => {
-      const own = checkins[w.id];
-      return own && own.day === today ? own.status : w.crowd;
-    };
+    const crowdOf = (w: Walkin): CrowdStatus => freshCheckIn(checkins[w.id], today, Date.now())?.status ?? w.crowd;
     // Still accepting: running now, not marked closed, no candidate alert of its own, and not already in the plan.
     const open = activeDrivesNear(closed, WALKINS, now, crowdOf, closed.id).filter((x) => !status.alerts[x.walkin.id] && !saved.includes(x.walkin.id));
     return { closed, alert: status.alerts[closed.id], near: open.filter((x) => x.km <= NEARBY_KM).slice(0, 2), beyond: open.find((x) => x.km > NEARBY_KM) ?? null };
@@ -272,7 +276,7 @@ function PivotCard({ status }: { status: GateStatus }) {
     <section
       role="alertdialog"
       aria-label={`Candidate alert for ${closed.company}`}
-      className="fixed inset-x-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md rounded-xl border border-amber-300/60 bg-amber-50/90 p-4 shadow-[0_16px_50px_rgb(15,23,42,0.18)] backdrop-blur-xl lg:inset-x-auto lg:bottom-6 lg:right-6 lg:w-[25rem] print:hidden"
+      className="fixed inset-x-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md rounded-xl border border-amber-300/60 bg-amber-50 p-4 shadow-[0_16px_50px_rgb(15,23,42,0.18)] lg:inset-x-auto lg:bottom-6 lg:right-6 lg:w-[25rem] print:hidden"
     >
       <div className="flex items-start gap-2">
         <Icon name="alert" className="mt-0.5 size-5 shrink-0 text-amber-700" />
@@ -291,8 +295,8 @@ function PivotCard({ status }: { status: GateStatus }) {
           <ul className="mt-1.5 grid gap-2">
             {near.map(({ walkin: w, km }) => (
               <li key={w.id} className="rounded-2xl bg-white p-3">
-                <p className="truncate text-sm font-semibold">{w.company}</p>
-                <p className="truncate text-xs text-slate-500">{w.role}</p>
+                <p className="line-clamp-2 break-words text-sm font-semibold">{w.company}</p>
+                <p className="line-clamp-2 break-words text-xs text-slate-600">{w.role}</p>
                 <p className="mt-1 text-xs text-slate-600">
                   <span className="font-semibold text-ink">≈ {formatKm(km)}</span> from {closed.area} · open till {time12(w.end)}
                 </p>

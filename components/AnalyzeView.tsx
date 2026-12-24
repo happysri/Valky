@@ -17,7 +17,7 @@ import { EMPTY_RESUME, basicReview, isResumeEmpty } from "@/lib/review";
 import type { Resume, RoleType, Walkin } from "@/lib/types";
 import { useAuth } from "./Auth";
 import { Icon } from "./icons";
-import { DayLabel, PageHeader, btnGhost, btnPrimary, inputCls } from "./ui";
+import { DataNote, DayLabel, PageHeader, btnGhost, btnPrimary, inputCls } from "./ui";
 import { Pitch } from "./WalkinExtras";
 
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
@@ -73,7 +73,7 @@ export function AnalyzeView() {
   const [error, setError] = useState<string | null>(null);
   /** Set once the post has been read; the user corrects it before anything is built. */
   const [form, setForm] = useState<Form | null>(null);
-  const [meta, setMeta] = useState<{ fee: boolean; source: "gemini" | "basic"; isWalkin: boolean } | null>(null);
+  const [meta, setMeta] = useState<{ fee: boolean; source: "gemini" | "basic"; isWalkin: boolean; limit?: { used: number; max: number; reached: boolean } | null } | null>(null);
   const [feeOverride, setFeeOverride] = useState(false);
   const [doneId, setDoneId] = useState<string | null>(null);
   const [share, setShare] = useState<Share | null>(null);
@@ -100,10 +100,10 @@ export function AnalyzeView() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: text.trim() || undefined, image: image ? { type: image.type, data: await readFile(image) } : undefined }),
       });
-      const data = (await res.json().catch(() => null)) as { item?: Extracted; fee?: boolean; isWalkin?: boolean; source?: "gemini" | "basic"; message?: string } | null;
+      const data = (await res.json().catch(() => null)) as { item?: Extracted; fee?: boolean; isWalkin?: boolean; source?: "gemini" | "basic"; message?: string; limit?: { used: number; max: number; reached: boolean } | null } | null;
       if (!res.ok || !data?.item) return setError(data?.message ?? "Could not read this post. Please try again.");
       setForm(toForm(data.item));
-      setMeta({ fee: Boolean(data.fee), source: data.source ?? "basic", isWalkin: data.isWalkin !== false });
+      setMeta({ fee: Boolean(data.fee), source: data.source ?? "basic", isWalkin: data.isWalkin !== false, limit: data.limit ?? null });
       setFeeOverride(false);
     } catch {
       setError("Could not reach the server. Check your connection.");
@@ -119,7 +119,7 @@ export function AnalyzeView() {
       return setShare({ tone: "info", text: "Valky already lists a drive from this company in this area, so nothing new was added." });
     }
     if (auth.status === "anon") return setShare({ tone: "info", text: "Sign in to add this drive to Valky for other students and earn +1 free resume download credit." });
-    if (auth.status !== "user") return setShare({ tone: "info", text: "Kept on this phone. Adding to Valky and the free credit need accounts, which are not connected on this server yet." });
+    if (auth.status !== "user") return setShare({ tone: "info", text: "Kept on this phone. Sharing it with other students opens soon." });
     try {
       const res = await fetch("/api/community", {
         method: "POST",
@@ -138,6 +138,7 @@ export function AnalyzeView() {
             endTime: drive.end,
             skills: drive.skills,
             roleType: drive.roleType,
+            city: drive.city,
           },
         }),
       });
@@ -149,12 +150,7 @@ export function AnalyzeView() {
       }
       mark("added");
       await auth.refresh();
-      setShare({
-        tone: "ok",
-        text: data.rewarded
-          ? "Added to Valky as Community Added. +1 free resume download credit is in your account."
-          : "Added to Valky as Community Added. You have reached today's limit for contribution credits.",
-      });
+      setShare({ tone: "ok", text: "Sent to Valky for review. Other students see it once it is approved, and you earn +1 free resume download credit then. It is already in your plan on this phone." });
     } catch {
       setShare({ tone: "warn", text: "Could not reach the server. The drive is saved on this phone." });
     }
@@ -264,10 +260,15 @@ export function AnalyzeView() {
             )}
           </div>
         )}
-        <form onSubmit={build} className="glass grid gap-3 rounded-xl p-4">
-          <p className="text-xs text-slate-500">
-            {meta.source === "gemini" ? "Read by AI." : "Read by Valky’s built-in reader (the AI parser is not connected), so check every field."} Empty fields were not in the post.
+        <form onSubmit={build} className="card grid gap-3 rounded-xl p-4">
+          <p className="text-xs text-slate-600">
+            {meta.source === "gemini" ? "Read by AI." : "Read by Valky’s built-in reader, so check every field."} Empty fields were not in the post.
           </p>
+          {meta.limit?.reached && (
+            <p data-testid="limit-note" className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+              You have used today&rsquo;s {meta.limit.max} AI reads, so the built-in reader was used. AI reads reset at midnight.
+            </p>
+          )}
           <Field label="Company" value={form.company} onChange={(v) => set({ company: v })} />
           <Field label="Role" value={form.role} onChange={(v) => set({ role: v })} />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -316,7 +317,7 @@ export function AnalyzeView() {
             <Icon name="sparkle" className="size-4" />
             Build my prep
           </button>
-          <button type="button" onClick={reset} className="inline-flex min-h-10 items-center justify-center text-sm font-medium text-slate-500">
+          <button type="button" onClick={reset} className="inline-flex min-h-10 items-center justify-center text-sm font-medium text-slate-600">
             Start over
           </button>
         </form>
@@ -328,53 +329,65 @@ export function AnalyzeView() {
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader title="Paste Walk-in" subtitle="Found a drive on WhatsApp, Telegram or Instagram? Get your route, fares, pitch and mock prep for it." />
-      <form onSubmit={analyze} className="glass grid gap-3 rounded-xl p-4">
-        <label className="block">
-          <span className="mb-1.5 block text-sm font-medium text-slate-600">Walk-in post</span>
-          <textarea
-            value={text}
-            onChange={(e) => setText(e.target.value.slice(0, 6000))}
-            rows={7}
-            placeholder={"Paste the message here, e.g.\nWalk-in at Acme Tech for Java Developer\nDate: 24 Dec, 10 AM to 2 PM\nVenue: Mindspace, Madhapur, near Inorbit Mall"}
-            className={inputCls}
-          />
-        </label>
-        <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 text-sm text-slate-600">
-          <Icon name="file" className="size-5 shrink-0 text-slate-400" />
-          <span className="min-w-0 flex-1 truncate">{image ? image.name : "Or upload the poster (JPG, PNG, WebP · up to 3 MB)"}</span>
-          <input type="file" accept={IMAGE_TYPES.join(",")} className="sr-only" onChange={(e) => pickImage(e.target.files?.[0])} />
-          {image && (
-            <button type="button" onClick={(e) => (e.preventDefault(), setImage(null))} aria-label="Remove image" className="flex size-9 items-center justify-center rounded-full text-slate-500 hover:bg-white">
-              <Icon name="x" className="size-4" />
-            </button>
+      <form onSubmit={analyze} className="grid gap-4">
+        <div className="card grid gap-4 rounded-3xl p-4">
+          <label className="block">
+            <span className="mb-2 block text-[15px] font-extrabold text-ink">Paste Forwarded Message / Post Here</span>
+            <textarea
+              data-testid="paste-text"
+              value={text}
+              onChange={(e) => setText(e.target.value.slice(0, 6000))}
+              rows={7}
+              placeholder={"e.g.\nWalk-in at Acme Tech for Java Developer\nDate: 24 Dec, 10 AM to 2 PM\nVenue: Mindspace, Madhapur, near Inorbit Mall"}
+              className={inputCls}
+            />
+          </label>
+          <label data-testid="paste-upload" className="flex min-h-[5.5rem] cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-slate-300 bg-mist px-4 py-3 text-center">
+            <span className="flex items-center gap-2 text-sm font-bold text-royal">
+              <Icon name="file" className="size-5 shrink-0" />
+              Upload Poster / Screenshot
+            </span>
+            <span className="break-all text-xs text-slate-600">{image ? image.name : "JPG, PNG or WebP · up to 3 MB"}</span>
+            <input type="file" accept={IMAGE_TYPES.join(",")} className="sr-only" onChange={(e) => pickImage(e.target.files?.[0])} />
+            {image && (
+              <button type="button" onClick={(e) => (e.preventDefault(), setImage(null))} className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-slate-600 hover:text-red-600">
+                <Icon name="x" className="size-4" />
+                Remove image
+              </button>
+            )}
+          </label>
+          {error && (
+            <p role="alert" className="rounded-2xl bg-red-50 px-3 py-2 text-sm text-red-700">
+              {error}
+            </p>
           )}
-        </label>
-        {error && (
-          <p role="alert" className="rounded-2xl bg-red-50 px-3 py-2 text-sm text-red-700">
-            {error}
-          </p>
-        )}
-        <button type="submit" disabled={busy} className={`${btnPrimary} w-full`}>
-          <Icon name="sparkle" className="size-4" />
-          {busy ? "Reading the post…" : "Analyze this walk-in"}
-        </button>
-        <p className="text-xs leading-relaxed text-slate-500">
-          The post is sent to Google&rsquo;s Gemini to be read, so paste only the job post, not personal chats. New, zero-fee drives are added to Valky as
-          &ldquo;Community Added&rdquo; (unverified) and earn you +1 free resume download credit.
+          <button type="submit" disabled={busy} data-testid="paste-submit" className={`${btnPrimary} min-h-12 w-full text-[15px]`}>
+            {busy ? "Reading the post…" : "Extract Route, Fares & Prep →"}
+          </button>
+        </div>
+
+        <FeeCheck text={text} signedIn={auth.status === "user"} />
+
+        <DataNote where="cloud" className="px-1">
+          Tapping Extract sends the pasted text or poster over the internet to Google&rsquo;s Gemini to be read, so paste only the job post, never personal chats. Up to 5 AI reads a day; a post Valky has read before is answered from its own records.
+        </DataNote>
+        <DataNote where="device" className="px-1">The fee check above runs here as you type and sends nothing.</DataNote>
+        <p className="px-1 text-xs leading-relaxed text-slate-600">
+          A new, zero-fee drive goes to Valky for review. Other students see it only after it is approved, and you earn +1 free resume download credit then.
         </p>
       </form>
 
       {externals.length > 0 && (
-        <section aria-label="Posts you analyzed" className="glass mt-4 rounded-xl p-4">
+        <section aria-label="Posts you analyzed" className="card mt-4 rounded-3xl p-4">
           <h2 className="text-sm font-semibold">Posts you analyzed</h2>
           <ul className="mt-2 grid gap-1.5">
             {externals.slice(0, 5).map((x) => (
               <li key={x.id}>
                 <button type="button" onClick={() => (setShare(null), setDoneId(x.id))} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3 text-left text-sm hover:bg-white">
-                  <span className="min-w-0 truncate">
-                    <span className="font-medium">{x.company}</span> <span className="text-slate-500">· {x.role}</span>
+                  <span className="min-w-0 break-words py-1.5">
+                    <span className="font-medium">{x.company}</span> <span className="text-slate-600">· {x.role}</span>
                   </span>
-                  <Icon name="chevron" className="size-4 shrink-0 -rotate-90 text-slate-400" />
+                  <Icon name="chevron" className="size-4 shrink-0 -rotate-90 text-slate-600" />
                 </button>
               </li>
             ))}
@@ -383,6 +396,43 @@ export function AnalyzeView() {
       )}
       <PasteExtras />
     </div>
+  );
+}
+
+/**
+ * Instant Safety & Fee Check: reads the pasted words on the phone, as they are typed, for any
+ * request for money. Green only says that no fee wording was found; it is not a promise about the company.
+ */
+function FeeCheck({ text, signedIn }: { text: string; signedIn: boolean }) {
+  const pasted = text.trim().length >= 20;
+  const fee = pasted && asksForFee(text);
+  if (fee) {
+    return (
+      <section data-testid="fee-check" data-state="fee" aria-live="polite" className="rounded-3xl border border-red-200 bg-red-50 p-4">
+        <h2 className="flex items-center gap-2 text-[15px] font-extrabold text-red-800">
+          <Icon name="flag" className="size-5 shrink-0" />
+          Instant Safety &amp; Fee Check
+        </h2>
+        <p className="mt-1 text-sm font-semibold text-red-800">This post appears to ask for money • Do not pay</p>
+        <p className="mt-1 text-[13px] text-red-800">Genuine walk-ins never charge a registration fee, deposit or training fee.</p>
+      </section>
+    );
+  }
+  return (
+    <section data-testid="fee-check" data-state={pasted ? "clear" : "waiting"} aria-live="polite" className="rounded-3xl border border-emerald-200 bg-emerald-50 p-4">
+      <h2 className="flex items-center gap-2 text-[15px] font-extrabold text-verified-ink">
+        <Icon name="shield" className="size-5 shrink-0" />
+        Instant Safety &amp; Fee Check
+      </h2>
+      {pasted ? (
+        <>
+          <p className="mt-1 text-sm font-semibold text-verified-ink">Zero-Fee Drive • Safe to attend • {signedIn ? "Earn +1 Credit" : "Sign in to earn +1 Credit"}</p>
+          <p className="mt-1 text-[13px] text-emerald-900">No fee, deposit or payment wording found in this post. Still confirm the venue with the company before you travel.</p>
+        </>
+      ) : (
+        <p className="mt-1 text-[13px] text-emerald-900">Paste a post and Valky checks it for registration fees and deposits straight away. Zero-fee drives earn +1 credit once approved.</p>
+      )}
+    </section>
   );
 }
 
@@ -416,10 +466,10 @@ function PrepPack({ drive, walkin: w, share, onSignIn, onContribute }: { drive: 
 
   return (
     <div className="grid gap-3">
-      <section aria-label="Drive" className="glass rounded-xl p-4">
+      <section aria-label="Drive" className="card rounded-xl p-4">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700">{drive.shared === "local" ? "Pasted by you" : "Community Added"}</span>
-          <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">Not verified by Valky</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-tint px-2.5 py-1 text-xs font-semibold text-royal">{drive.shared === "local" ? "Pasted by you" : w.verifiedAt ? "Community Added" : "Sent for review"}</span>
+          {!w.verifiedAt && <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">Not verified by Valky</span>}
         </div>
         <dl className="mt-3 grid gap-1.5 text-sm">
           <Row label="When">
@@ -427,7 +477,7 @@ function PrepPack({ drive, walkin: w, share, onSignIn, onContribute }: { drive: 
           </Row>
           <Row label="Where">
             {drive.area}
-            {drive.landmark && <span className="block text-slate-500">{drive.landmark}</span>}
+            {drive.landmark && <span className="block text-slate-600">{drive.landmark}</span>}
           </Row>
           <Row label="Skills">{w.skills.length ? w.skills.join(", ") : "Not stated in the post"}</Row>
         </dl>
@@ -453,7 +503,7 @@ function PrepPack({ drive, walkin: w, share, onSignIn, onContribute }: { drive: 
             type="button"
             onClick={() => setSaved((list) => (list.includes(w.id) ? list.filter((x) => x !== w.id) : [...list, w.id]))}
             aria-pressed={inPlan}
-            className={inPlan ? `${btnGhost} border-royal/30 bg-royal/10 text-royal` : btnPrimary}
+            className={inPlan ? `${btnGhost} border-royal/30 bg-tint text-royal` : btnPrimary}
           >
             <Icon name={inPlan ? "check" : "plus"} className="size-4" />
             {inPlan ? "In Day Plan" : "Add to Day Plan"}
@@ -465,7 +515,7 @@ function PrepPack({ drive, walkin: w, share, onSignIn, onContribute }: { drive: 
         </div>
       </section>
 
-      <section aria-labelledby="pp-route" className="glass rounded-xl p-4">
+      <section aria-labelledby="pp-route" className="card rounded-xl p-4">
         <h2 id="pp-route" className="flex items-center gap-2 font-semibold">
           <Icon name="route" className="size-5 text-royal" />
           Route &amp; Fare
@@ -493,7 +543,7 @@ function PrepPack({ drive, walkin: w, share, onSignIn, onContribute }: { drive: 
                 ["Auto", autoFare(km)],
               ].map(([label, amount]) => (
                 <div key={label} className="rounded-2xl bg-slate-50 p-2.5">
-                  <dt className="text-xs font-semibold text-slate-500">{label}</dt>
+                  <dt className="text-xs font-semibold text-slate-600">{label}</dt>
                   <dd className="text-lg font-bold">₹{amount}</dd>
                 </div>
               ))}
@@ -501,7 +551,7 @@ function PrepPack({ drive, walkin: w, share, onSignIn, onContribute }: { drive: 
             <p className="mt-2 text-sm text-slate-600">
               Day cost ≈ <span className="font-semibold text-ink">₹{cost.total}</span> ({transitName()} both ways ₹{cost.travel} + prints ₹{cost.print})
             </p>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-slate-600">
               One-way estimates between the centres of {home} and {drive.near}, not the exact venue. Actual fares vary.
             </p>
           </>
@@ -510,7 +560,7 @@ function PrepPack({ drive, walkin: w, share, onSignIn, onContribute }: { drive: 
         )}
       </section>
 
-      <section aria-labelledby="pp-spots" className="glass rounded-xl p-4">
+      <section aria-labelledby="pp-spots" className="card rounded-xl p-4">
         <h2 id="pp-spots" className="flex items-center gap-2 font-semibold">
           <Icon name="printer" className="size-5 text-royal" />
           Nearby Print &amp; Food
@@ -520,10 +570,10 @@ function PrepPack({ drive, walkin: w, share, onSignIn, onContribute }: { drive: 
             {[...spots.print, ...spots.food].map(({ place: p, km: d }) => (
               <li key={p.id} className="rounded-2xl bg-slate-50 p-3 text-sm">
                 <p className="font-semibold">
-                  {p.name} <span className="font-normal text-slate-500">· {p.kind === "print" ? "Print" : "Food"} · ≈ {formatKm(d)}</span>
+                  {p.name} <span className="font-normal text-slate-600">· {p.kind === "print" ? "Print" : "Food"} · ≈ {formatKm(d)}</span>
                 </p>
                 <p className="text-xs text-slate-600">
-                  {p.detail} · {p.hours}
+                  <span translate="no">{p.detail} · {p.hours}</span>
                 </p>
               </li>
             ))}
@@ -538,10 +588,10 @@ function PrepPack({ drive, walkin: w, share, onSignIn, onContribute }: { drive: 
             </a>
           ))}
         </div>
-        <p className="mt-2 text-xs text-slate-400">Listed spots are sample data, measured from the centre of {drive.near}.</p>
+        <p className="mt-2 text-xs text-slate-600">Listed spots are sample data, measured from the centre of {drive.near}.</p>
       </section>
 
-      <section aria-labelledby="pp-resume" className="glass rounded-xl p-4">
+      <section aria-labelledby="pp-resume" className="card rounded-xl p-4">
         <h2 id="pp-resume" className="flex items-center gap-2 font-semibold">
           <Icon name="file" className="size-5 text-royal" />
           Resume Corrections
@@ -564,7 +614,7 @@ function PrepPack({ drive, walkin: w, share, onSignIn, onContribute }: { drive: 
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-xs text-slate-400">Valky&rsquo;s built-in checks. Only add a skill you really have.</p>
+            <p className="mt-2 text-xs text-slate-600">Valky&rsquo;s built-in checks. Only add a skill you really have.</p>
           </>
         ) : (
           <p className="mt-3 rounded-2xl bg-slate-50 px-3 py-2.5 text-sm text-slate-600">Fill in your resume and Valky will list what to fix for this role.</p>
@@ -575,7 +625,7 @@ function PrepPack({ drive, walkin: w, share, onSignIn, onContribute }: { drive: 
         </Link>
       </section>
 
-      <section aria-labelledby="pp-pitch" className="glass rounded-xl p-4">
+      <section aria-labelledby="pp-pitch" className="card rounded-xl p-4">
         <h2 id="pp-pitch" className="mb-3 flex items-center gap-2 font-semibold">
           <Icon name="mic" className="size-5 text-royal" />
           30-Sec Gate Pitch
@@ -583,15 +633,15 @@ function PrepPack({ drive, walkin: w, share, onSignIn, onContribute }: { drive: 
         <Pitch walkin={w} />
       </section>
 
-      <section aria-labelledby="pp-mock" className="glass rounded-xl p-4">
+      <section aria-labelledby="pp-mock" className="card rounded-xl p-4">
         <h2 id="pp-mock" className="flex items-center gap-2 font-semibold">
           <Icon name="chat" className="size-5 text-royal" />
           Mock Interview
         </h2>
-        <p className="mt-1 text-sm text-slate-500">Likely questions for a {ROLE_TYPES[w.roleType]} role:</p>
+        <p className="mt-1 text-sm text-slate-600">Likely questions for a {ROLE_TYPES[w.roleType]} role:</p>
         <ul className="mt-2 grid gap-1.5 text-sm">
           {cards.map((c) => (
-            <li key={c.question} className="rounded-2xl bg-slate-50 px-3 py-2.5">
+            <li key={c.question} translate="no" className="rounded-2xl bg-slate-50 px-3 py-2.5">
               {c.question}
             </li>
           ))}
@@ -608,7 +658,7 @@ function PrepPack({ drive, walkin: w, share, onSignIn, onContribute }: { drive: 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="grid grid-cols-[4.5rem_1fr] gap-2">
-      <dt className="text-slate-500">{label}</dt>
+      <dt className="text-slate-600">{label}</dt>
       <dd>{children}</dd>
     </div>
   );

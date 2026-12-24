@@ -120,7 +120,7 @@ export function SaverView({ saver }: { saver: ReturnType<typeof useSaver> }) {
                       {prints.map(({ p, km }) => (
                         <li key={p.id}>
                           <strong className="font-bold">{p.name}</strong> · ≈ {formatKm(km)} · {p.hours}
-                          <span className="block text-sm text-white/75">{p.detail}</span>
+                          <span translate="no" className="block text-sm text-white/75">{p.detail}</span>
                         </li>
                       ))}
                     </ul>

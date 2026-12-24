@@ -8,11 +8,12 @@ import type { UpdateKind } from "@/lib/types";
 import Link from "next/link";
 import { Icon, type IconName } from "./icons";
 import { useNotices } from "./MultiDay";
+import { NotifySettings } from "./Notify";
 import { Chip, ChipRow, EmptyState, PageHeader } from "./ui";
 
 const KINDS: Record<UpdateKind, { label: string; icon: IconName; tone: string }> = {
-  new: { label: "New", icon: "briefcase", tone: "bg-royal/10 text-royal" },
-  change: { label: "Changes", icon: "clock", tone: "bg-violet-50 text-violet-700" },
+  new: { label: "New", icon: "briefcase", tone: "bg-tint text-royal" },
+  change: { label: "Changes", icon: "clock", tone: "bg-tint text-royal" },
   safety: { label: "Safety", icon: "shield", tone: "bg-amber-50 text-amber-700" },
   tip: { label: "Tips", icon: "sparkle", tone: "bg-emerald-50 text-emerald-700" },
 };
@@ -30,7 +31,7 @@ export function UpdatesView() {
   return (
     <>
       <PageHeader
-        title="Updates"
+        title="Notifications"
         subtitle={unread ? `${unread} unread` : "You are all caught up."}
         action={
           unread > 0 && (
@@ -48,6 +49,8 @@ export function UpdatesView() {
         }
       />
 
+      <NotifySettings />
+
       <div className="mb-4">
         <ChipRow label="Filter updates">
           <Chip active={filter === "all"} onClick={() => setFilter("all")}>
@@ -64,10 +67,10 @@ export function UpdatesView() {
       {filter === "all" && reminders.notices.length > 0 && (
         <ul aria-label="Your reminders" className="mb-3 grid max-w-2xl gap-3">
           {reminders.notices.map((n) => (
-            <li key={n.key} className="glass rounded-xl p-4" onClick={() => reminders.markRead(n.key)}>
+            <li key={n.key} className="card rounded-xl p-4" onClick={() => reminders.markRead(n.key)}>
               <div className="flex items-start gap-3">
-                <span className={`flex size-10 shrink-0 items-center justify-center rounded-2xl ${n.kind === "filled" ? "bg-amber-50 text-amber-700" : "bg-royal/10 text-royal"}`}>
-                  <Icon name={n.kind === "filled" ? "alert" : "bell"} />
+                <span className={`flex size-10 shrink-0 items-center justify-center rounded-2xl ${n.kind === "filled" ? "bg-amber-50 text-amber-700" : "bg-tint text-royal"}`}>
+                  <Icon name={n.kind === "filled" ? "alert" : n.kind === "leave" ? "navigate" : "bell"} />
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
@@ -80,8 +83,8 @@ export function UpdatesView() {
                   </div>
                   <p className="mt-1 text-sm text-slate-600">{n.body}</p>
                   <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-                    <span className="text-xs text-slate-400">
-                      {n.kind === "filled" ? "Alert" : "Reminder"} · {new Date(n.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+                    <span className="text-xs text-slate-600">
+                      {n.kind === "filled" ? "Alert" : n.kind === "leave" ? "Time to leave" : "Reminder"} · {new Date(n.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
                     </span>
                     {n.links.map((l) => (
                       <Link key={l.href} href={l.href} className="inline-flex min-h-9 items-center text-sm font-semibold text-royal">
@@ -105,7 +108,7 @@ export function UpdatesView() {
             const isRead = read.includes(u.id);
             const inRoute = u.walkinId ? saved.includes(u.walkinId) : false;
             return (
-              <li key={u.id} className="glass rounded-xl p-4" onClick={() => markRead(u.id)}>
+              <li key={u.id} className="card rounded-xl p-4" onClick={() => markRead(u.id)}>
                 <div className="flex items-start gap-3">
                   <span className={`flex size-10 shrink-0 items-center justify-center rounded-2xl ${kind.tone}`}>
                     <Icon name={kind.icon} />
@@ -121,7 +124,7 @@ export function UpdatesView() {
                     </div>
                     <p className="mt-1 text-sm text-slate-600">{u.body}</p>
                     <div className="mt-2 flex items-center justify-between gap-2">
-                      <span className="text-xs text-slate-400">{ago(u.hoursAgo)}</span>
+                      <span className="text-xs text-slate-600">{ago(u.hoursAgo)}</span>
                       {u.walkinId && u.kind !== "safety" && (
                         <button
                           type="button"

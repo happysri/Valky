@@ -116,7 +116,9 @@ export function localPitch(resume: Resume, w: Pick<Walkin, "company" | "role" | 
     ? matching.length
       ? `My strongest skills are ${joinAnd(lead)}, which this role asks for.`
       : `My strongest skills are ${joinAnd(lead)}.`
-    : `${firstSentence(resume.summary)}.`;
+    : resume.summary.trim()
+      ? `${firstSentence(resume.summary)}.`
+      : "";
 
   const project = resume.projects.find((p) => p.title.trim());
   const proof = project
@@ -130,7 +132,8 @@ export function localPitch(resume: Resume, w: Pick<Walkin, "company" | "role" | 
           : "I learn quickly and I am comfortable working in a team.";
 
   const close = `I am here for the ${w.role} role at ${w.company}, and I would like to put these skills to work with your team.`;
-  return [intro, skills, proof, close].join(" ");
+  // A resume with only a name has no skills line; leave it out rather than print a stray full stop.
+  return [intro, skills, proof, close].filter(Boolean).join(" ");
 }
 
 /* ---------- Queue practice ---------- */
@@ -157,20 +160,3 @@ export const JAM_TOPICS = [
   "Travelling by metro",
   "Where I see myself in three years",
 ];
-
-export const TYPING_PASSAGES = [
-  "Thank you for contacting our support team. I understand how frustrating it is when an order arrives late, and I am sorry for the trouble. I have checked your account and can see the parcel left our warehouse yesterday evening. It should reach you by tomorrow afternoon. I have also added a small credit to your account for the delay. Is there anything else I can help you with today?",
-  "Good afternoon and thank you for waiting. I have looked into the payment you mentioned and it was received on the fifth of this month. Your service is active and there is nothing more to pay right now. If you would like, I can send a receipt to your registered email address. Please allow ten minutes for it to arrive, and do check your spam folder as well.",
-  "I am sorry to hear that the app is not opening on your phone. Let us fix this together. Please close the app fully, then check that your phone has the latest software update installed. After that, open the app again and sign in with your mobile number. If the problem continues, tell me the exact message you see on the screen and I will raise it with our technical team.",
-];
-
-/** Standard typing-test maths: five characters count as one word; only correctly typed characters score. */
-export function typingStats(target: string, typed: string, seconds: number) {
-  let correct = 0;
-  for (let i = 0; i < typed.length && i < target.length; i++) if (typed[i] === target[i]) correct++;
-  const minutes = Math.max(seconds, 1) / 60;
-  return {
-    wpm: Math.round(correct / 5 / minutes),
-    accuracy: typed.length === 0 ? 100 : Math.round((correct / typed.length) * 100),
-  };
-}

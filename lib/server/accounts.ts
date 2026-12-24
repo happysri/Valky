@@ -19,19 +19,19 @@ type Row = Record<string, unknown>;
 const first = (r: { rows: unknown[] }) => (r.rows[0] as Row | undefined) ?? null;
 
 /** Creates the account and its starting credit (1) together. Returns null if the email is taken. */
-export async function createUser(db: Db, email: string, passwordHash: string, name: string | null): Promise<string | null> {
+export async function createUser(db: Db, email: string, passwordHash: string, name: string | null, phone: string | null = null): Promise<string | null> {
   const row = first(
     await db.query(
       `WITH u AS (
-         INSERT INTO users (email, password_hash, full_name, consent_given, consent_at, consent_version)
-         VALUES (lower($1), $2, $3, true, now(), $4)
+         INSERT INTO users (email, password_hash, full_name, consent_given, consent_at, consent_version, phone)
+         VALUES (lower($1), $2, $3, true, now(), $4, $5)
          ON CONFLICT (email) DO NOTHING
          RETURNING id
        ), c AS (
          INSERT INTO resume_credits (user_id) SELECT id FROM u
        )
        SELECT id FROM u`,
-      [email, passwordHash, name, CONSENT_VERSION],
+      [email, passwordHash, name, CONSENT_VERSION, phone],
     ),
   );
   return row ? String(row.id) : null;
@@ -79,6 +79,8 @@ export async function saveState(
 
 /** Cascades to credits, payments, applications and submissions. */
 export async function deleteUser(db: Db, id: string) {
+  // The daily AI allowance is keyed by text, not a foreign key, so it is removed by hand.
+  await db.query("DELETE FROM ai_usage WHERE subject = $1", [`u:${id}`]);
   await db.query("DELETE FROM users WHERE id = $1", [id]);
 }
 

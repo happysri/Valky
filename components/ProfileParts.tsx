@@ -1,97 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { KEYS, useConsent, useStored } from "@/lib/hooks";
-import { EXPENSE_KINDS, monthTotals } from "@/lib/survival";
-import type { Expense, ExpenseKind } from "@/lib/types";
+import { useConsent } from "@/lib/hooks";
+import { displayIdentity } from "@/lib/identity";
 import { useAuth } from "./Auth";
 import { Icon } from "./icons";
-import { btnGhost, btnPrimary, inputCls } from "./ui";
-
-const NO_EXPENSES: Expense[] = [];
-
-/** Monthly Walk-In Spend: what attending drives has cost this month, entered by the user. */
-export function SpendCard() {
-  const [expenses, setExpenses] = useStored<Expense[]>(KEYS.expenses, NO_EXPENSES);
-  const [kind, setKind] = useState<ExpenseKind>("travel");
-  const [amount, setAmount] = useState("");
-  const now = new Date();
-  const totals = monthTotals(expenses, now);
-  const last = expenses[expenses.length - 1];
-  const value = Number(amount);
-  const valid = Number.isFinite(value) && value > 0 && value <= 100000;
-
-  const add = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!valid) return;
-    setExpenses((list) => [...list.slice(-499), { id: `${Date.now()}`, kind, amount: Math.round(value), at: new Date().toISOString() }]);
-    setAmount("");
-  };
-
-  return (
-    <section aria-labelledby="spend-heading" className="glass rounded-xl p-4">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id="spend-heading" className="flex items-center gap-2 font-semibold">
-          <Icon name="wallet" className="size-5 text-slate-400" />
-          Monthly Walk-In Spend
-        </h2>
-        <span className="text-xs text-slate-500">{now.toLocaleDateString(undefined, { month: "long" })}</span>
-      </div>
-      <p className="mt-2 text-3xl font-bold tracking-tight" aria-live="polite">
-        ₹{totals.total.toLocaleString("en-IN")}
-      </p>
-      <dl className="mt-3 grid grid-cols-3 gap-2">
-        {EXPENSE_KINDS.map((k) => (
-          <div key={k.kind} className="rounded-2xl bg-slate-50 p-2.5 text-center">
-            <dt className="text-xs font-medium text-slate-500">{k.label}</dt>
-            <dd className="text-base font-semibold">₹{totals[k.kind].toLocaleString("en-IN")}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <form onSubmit={add} className="mt-3 grid gap-2">
-        <div role="group" aria-label="Expense type" className="grid grid-cols-3 gap-1 rounded-2xl bg-slate-200/50 p-1">
-          {EXPENSE_KINDS.map((k) => (
-            <button
-              key={k.kind}
-              type="button"
-              aria-pressed={kind === k.kind}
-              onClick={() => setKind(k.kind)}
-              className={`min-h-9 rounded-xl text-[13px] font-semibold transition ${kind === k.kind ? "bg-white text-ink shadow-sm" : "text-slate-500"}`}
-            >
-              {k.label}
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-[1fr_auto] gap-2">
-          <label>
-            <span className="sr-only">Amount in rupees</span>
-            <input
-              inputMode="numeric"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
-              placeholder="Amount ₹"
-              className={inputCls}
-            />
-          </label>
-          <button type="submit" disabled={!valid} className={btnPrimary}>
-            <Icon name="plus" className="size-4" />
-            Add
-          </button>
-        </div>
-      </form>
-      {last && (
-        <button
-          type="button"
-          onClick={() => setExpenses((list) => list.slice(0, -1))}
-          className="mt-1 inline-flex min-h-10 items-center text-[13px] font-medium text-slate-500 hover:text-red-600"
-        >
-          Undo last: {EXPENSE_KINDS.find((k) => k.kind === last.kind)?.label} ₹{last.amount}
-        </button>
-      )}
-    </section>
-  );
-}
+import { btnGhost, btnPrimary } from "./ui";
 
 export function ProfileSettings() {
   const [consent, setConsent] = useConsent();
@@ -100,15 +14,15 @@ export function ProfileSettings() {
   const auth = useAuth();
 
   return (
-    <section aria-labelledby="settings-heading" className="glass rounded-xl p-4">
+    <section aria-labelledby="settings-heading" className="card rounded-xl p-4">
       <h2 id="settings-heading" className="font-semibold">
         Profile Settings
       </h2>
 
       {auth.status === "user" && auth.user ? (
-        <div className="mt-3 rounded-2xl bg-slate-50 p-3">
-          <p className="truncate text-sm font-semibold">{auth.user.name || auth.user.email}</p>
-          <p className="truncate text-xs text-slate-500">{auth.user.email}</p>
+        <div className="mt-3 min-w-0 rounded-2xl border border-line bg-mist p-3">
+          <p className="truncate text-sm font-semibold">{auth.user.name || displayIdentity(auth.user.email)}</p>
+          <p className="truncate text-xs text-slate-600">{displayIdentity(auth.user.email)}</p>
           <p className="mt-2 text-sm text-slate-600">
             <strong className="font-semibold text-ink">{auth.credits}</strong> resume download {auth.credits === 1 ? "credit" : "credits"}
             {auth.user.pass ? " · Placement Pass active" : ""}
@@ -139,7 +53,7 @@ export function ProfileSettings() {
             Privacy consent (DPDP Act 2023)
           </p>
           <p id="consent-help" className="mt-1 text-[13px] leading-relaxed text-slate-600">
-            I agree that Valky may send my resume and mock-interview answers to its AI service to review them. Nothing is sent
+            I agree that Valky may send my resume and mock-interview answers to its cloud AI service to review them. Nothing is sent
             unless this is on. You can withdraw consent at any time.
           </p>
         </div>
@@ -155,8 +69,27 @@ export function ProfileSettings() {
           <span className={`absolute top-0.5 size-6 rounded-full bg-white shadow transition-all ${consent.granted ? "left-[22px]" : "left-0.5"}`} />
         </button>
       </div>
+      <div data-testid="privacy-map" className="mt-4 grid gap-3 rounded-2xl border border-line p-3 text-[13px] leading-relaxed">
+        <div>
+          <p className="font-semibold text-verified-ink">Stays on this phone (works offline, nothing uploaded)</p>
+          <ul className="mt-1 list-disc pl-5 text-slate-600">
+            <li>Reading your resume PDF to fill the form</li>
+            <li>Print Pack: merging resume, ID and photo into one PDF</li>
+            <li>Offline Gate Pass, checklist and calendar alarms</li>
+            <li>Built-in ATS checks, the fee check, fares and your day plan</li>
+          </ul>
+        </div>
+        <div>
+          <p className="font-semibold text-royal">Sent to a cloud AI (only when you tap the button)</p>
+          <ul className="mt-1 list-disc pl-5 text-slate-600">
+            <li>Paste Drive: the post or poster you paste goes to Google&rsquo;s Gemini. Up to 5 a day.</li>
+            <li>AI resume review (ATS audit): your resume text goes to Anthropic&rsquo;s Claude. Needs the consent above. Up to 3 a day.</li>
+            <li>AI mock interview and pitch polish: your resume and answers. Need the consent above.</li>
+          </ul>
+        </div>
+      </div>
       {consent.at && (
-        <p className="mt-2 text-xs text-slate-400" suppressHydrationWarning>
+        <p className="mt-2 text-xs text-slate-600" suppressHydrationWarning>
           Consent {consent.granted ? "given" : "withdrawn"} on {new Date(consent.at).toLocaleString()}
         </p>
       )}

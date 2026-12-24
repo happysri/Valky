@@ -70,7 +70,7 @@ export function AdminIngest() {
       <PageHeader title="Admin Ingest" subtitle="Paste messy messages, review, publish." />
 
       <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
-        <section aria-labelledby="paste-heading" className="glass grid gap-3 rounded-xl p-4">
+        <section aria-labelledby="paste-heading" className="card grid gap-3 rounded-xl p-4">
           <h2 id="paste-heading" className="font-semibold">
             1. Paste messages
           </h2>
@@ -102,14 +102,14 @@ export function AdminIngest() {
           )}
         </section>
 
-        <section aria-labelledby="review-heading" className="glass grid gap-3 rounded-xl p-4">
+        <section aria-labelledby="review-heading" className="card grid gap-3 rounded-xl p-4">
           <h2 id="review-heading" className="font-semibold">
             2. Review and publish
           </h2>
           {!parsed ? (
-            <p className="py-6 text-center text-sm text-slate-500">Parsed drives appear here for review before anything is saved.</p>
+            <p className="py-6 text-center text-sm text-slate-600">Parsed drives appear here for review before anything is saved.</p>
           ) : parsed.length === 0 ? (
-            <p className="py-6 text-center text-sm text-slate-500">No walk-in drives were found in that text.</p>
+            <p className="py-6 text-center text-sm text-slate-600">No walk-in drives were found in that text.</p>
           ) : (
             <>
               <ul className="grid gap-2">
@@ -121,7 +121,7 @@ export function AdminIngest() {
                         checked={p.include}
                         disabled={Boolean(p.error)}
                         onChange={() => setParsed((list) => list!.map((x, j) => (j === i ? { ...x, include: !x.include } : x)))}
-                        className="mt-1 size-5 shrink-0 accent-[#1E40AF]"
+                        className="mt-1 size-5 shrink-0 accent-[var(--color-royal)]"
                       />
                       <span className="min-w-0 text-sm">
                         <span className="block font-semibold">
@@ -132,7 +132,7 @@ export function AdminIngest() {
                           {p.item.endTime ? `–${str(p.item.endTime)}` : ""} · {str(p.item.area)}
                         </span>
                         {(str(p.item.venue) || str(p.item.salary)) && (
-                          <span className="block truncate text-xs text-slate-500">{[str(p.item.venue), str(p.item.salary)].filter(Boolean).join(" · ")}</span>
+                          <span className="block truncate text-xs text-slate-600">{[str(p.item.venue), str(p.item.salary)].filter(Boolean).join(" · ")}</span>
                         )}
                         {p.error && <span className="mt-1 block text-xs font-medium text-red-700">Cannot publish: {p.error}</span>}
                       </span>
@@ -141,7 +141,7 @@ export function AdminIngest() {
                 ))}
               </ul>
               <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-slate-50 p-3">
-                <input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[#1E40AF]" />
+                <input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[var(--color-royal)]" />
                 <span className="text-sm text-slate-600">
                   <strong className="font-semibold text-ink">Mark as Verified Drive.</strong> Tick only if you have confirmed these
                   drives yourself. Otherwise they are listed as unverified.
@@ -193,7 +193,7 @@ function Queue({ onUseText }: { onUseText: (text: string) => void }) {
   };
 
   return (
-    <section aria-labelledby="queue-heading" className="glass mt-4 rounded-xl p-4">
+    <section aria-labelledby="queue-heading" className="card mt-4 rounded-xl p-4">
       <h2 id="queue-heading" className="mb-3 font-semibold">
         Submissions to review{items ? ` (${items.length})` : ""}
       </h2>
@@ -201,9 +201,9 @@ function Queue({ onUseText }: { onUseText: (text: string) => void }) {
         {note ?? ""}
       </p>
       {!items ? (
-        <p className="py-4 text-center text-sm text-slate-500">Loading…</p>
+        <p className="py-4 text-center text-sm text-slate-600">Loading…</p>
       ) : items.length === 0 ? (
-        <p className="py-4 text-center text-sm text-slate-500">Nothing waiting for review.</p>
+        <p className="py-4 text-center text-sm text-slate-600">Nothing waiting for review.</p>
       ) : (
         <ul className="grid gap-2">
           {items.map((s) => (
@@ -211,12 +211,12 @@ function Queue({ onUseText }: { onUseText: (text: string) => void }) {
               <div className="min-w-0 text-sm">
                 <p className="font-semibold">
                   {s.kind === "student" ? "Student submission" : "Recruiter submission"}
-                  <span className="font-normal text-slate-500"> · {s.submittedBy}</span>
+                  <span className="font-normal text-slate-600"> · {s.submittedBy}</span>
                 </p>
                 {s.kind === "recruiter" && s.payload && (
                   <p className="mt-1 text-slate-600">
                     {str(s.payload.company)} · {str(s.payload.role)} · {str(s.payload.date)} {str(s.payload.startTime)} · {str(s.payload.area)}
-                    <span className="block text-xs text-slate-500">
+                    <span className="block text-xs text-slate-600">
                       Official email: {s.officialEmail} (confirm it by replying before you approve)
                     </span>
                   </p>

@@ -16,6 +16,7 @@ import {
   buildIcs,
   dueNotices,
   icsFileName,
+  leaveNotice,
   reminderUsable,
   type Notice,
   type ReminderKind,
@@ -24,9 +25,14 @@ import {
 import { NO_PICKS, useWalkins, type DayPicks } from "@/lib/walkins";
 import { NO_JOURNEY, followupNotices, type Journey } from "@/lib/progress";
 import type { Walkin } from "@/lib/types";
+import { areaPoint } from "@/lib/areas";
+import { transitName } from "@/lib/city";
+import { arrivalByKey } from "@/lib/hubs";
+import { buildDayPlan } from "@/lib/scheduler";
 import { Modal } from "./Auth";
 import { useGate } from "./Gate";
 import { Icon } from "./icons";
+import { notifyPermission, systemNotify, type NotifyPermission } from "./Notify";
 import { btnGhost, btnPrimary } from "./ui";
 
 /* ---------- Small pieces ---------- */
@@ -34,7 +40,7 @@ import { btnGhost, btnPrimary } from "./ui";
 /** "3-Day Mega Drive • Day 2 of 3". Nothing for a one-day drive. */
 export function MegaPill({ walkin: w }: { walkin: Walkin }) {
   if (!isMultiDay(w)) return null;
-  return <span className="inline-flex shrink-0 items-center rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">{megaLabel(w)}</span>;
+  return <span className="inline-flex shrink-0 items-center rounded-full bg-tint px-2.5 py-1 text-xs font-semibold text-royal">{megaLabel(w)}</span>;
 }
 
 /** The same drive pointed at another of its days. */
@@ -46,12 +52,26 @@ const weekday = (offset: number) => {
   return d.toLocaleDateString(undefined, { weekday: "short" });
 };
 
+/** Every drive of the day as one calendar file, so a single tap sets all the alarms. Made on the phone. */
+export function downloadDayIcs(ws: Walkin[]) {
+  if (ws.length === 0) return;
+  if (ws.length === 1) return downloadIcs(ws[0]!);
+  const cals = ws.map((w) => buildIcs(w, new Date(), window.location.origin));
+  const head = cals[0]!.slice(0, cals[0]!.indexOf("BEGIN:VEVENT"));
+  const events = cals.flatMap((c) => c.match(/BEGIN:VEVENT[\s\S]*?END:VEVENT/g) ?? []);
+  saveCalendar(`${head}${events.join("\r\n")}\r\nEND:VCALENDAR\r\n`, "valky-my-day.ics");
+}
+
 export function downloadIcs(w: Walkin) {
-  const blob = new Blob([buildIcs(w, new Date(), window.location.origin)], { type: "text/calendar;charset=utf-8" });
+  saveCalendar(buildIcs(w, new Date(), window.location.origin), icsFileName(w));
+}
+
+function saveCalendar(text: string, fileName: string) {
+  const blob = new Blob([text], { type: "text/calendar;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = icsFileName(w);
+  a.download = fileName;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -59,8 +79,8 @@ export function downloadIcs(w: Walkin) {
   window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-type Permission = "granted" | "denied" | "default" | "unsupported";
-const permission = (): Permission => (typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported");
+type Permission = NotifyPermission;
+const permission = notifyPermission;
 
 /* ---------- Day picker + reminders sheet ---------- */
 
@@ -77,8 +97,8 @@ export function DaySheet({ walkin: w, saved, onSave, onClose }: { walkin: Walkin
   const [day, setDay] = useState(dayNumber(w));
   // New to the plan: both reminders start on. Already in it: show what was chosen.
   const [on, setOn] = useState<Record<ReminderKind, boolean>>({
-    night: saved ? Boolean(prefs[w.id]?.night) : true,
-    morning: saved ? Boolean(prefs[w.id]?.morning) : true,
+    night: prefs[w.id]?.night !== false,
+    morning: prefs[w.id]?.morning !== false,
   });
   const [perm, setPerm] = useState<Permission>(permission);
   const [exported, setExported] = useState(false);
@@ -107,7 +127,7 @@ export function DaySheet({ walkin: w, saved, onSave, onClose }: { walkin: Walkin
 
   return (
     <Modal title={multi ? "Pick your day" : "Reminders"} onClose={onClose}>
-      <p className="-mt-3 text-sm text-slate-500">
+      <p className="-mt-3 text-sm text-slate-600">
         {w.company} · {multi ? driveKind(total) : `${relativeDay(w.dayOffset)}, ${time12(w.start)}`}
       </p>
 
@@ -128,7 +148,7 @@ export function DaySheet({ walkin: w, saved, onSave, onClose }: { walkin: Walkin
                   aria-pressed={active}
                   onClick={() => setDay(n)}
                   className={`flex min-h-14 items-center gap-3 rounded-2xl border px-3.5 text-left transition active:scale-[0.99] disabled:opacity-45 ${
-                    active ? "border-royal bg-royal/10" : "border-line bg-white"
+                    active ? "border-royal bg-tint" : "border-line bg-white"
                   }`}
                 >
                   <span className={`flex size-5 shrink-0 items-center justify-center rounded-full border ${active ? "border-royal bg-royal text-white" : "border-slate-300"}`}>
@@ -137,20 +157,20 @@ export function DaySheet({ walkin: w, saved, onSave, onClose }: { walkin: Walkin
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold">
                       Attend Day {n} – {weekday(offset)}
-                      <span className="font-normal text-slate-500"> · {past ? "Over" : offset <= 1 ? relativeDay(offset) : calendarDay(offset)}</span>
+                      <span className="font-normal text-slate-600"> · {past ? "Over" : offset <= 1 ? relativeDay(offset) : calendarDay(offset)}</span>
                     </span>
-                    <span className="block text-xs text-slate-500">{tip}</span>
+                    <span className="block text-xs text-slate-600">{tip}</span>
                   </span>
                 </button>
               );
             })}
           </div>
-          <p className="mt-2 rounded-2xl bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-800">
+          <p className="mt-2 rounded-2xl bg-tint px-3 py-2 text-xs font-medium text-royal">
             <span className="font-semibold">Crowd Tip:</span> {tips.map((t, i) => `Day ${i + 1}: ${t}`).join(" • ")}
-            <span className="mt-0.5 block font-normal text-indigo-700/80">The usual pattern at multi-day drives, not a live count.</span>
+            <span className="mt-0.5 block font-normal text-royal/80">The usual pattern at multi-day drives, not a live count.</span>
           </p>
           {warnFilled && (
-            <p role="status" className="mt-2 rounded-2xl border border-amber-300/60 bg-amber-50/80 px-3 py-2 text-xs font-medium text-amber-900">
+            <p role="status" className="mt-2 rounded-2xl border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
               {filledText(warnFilled, day)} Reported by candidates, not confirmed by the company.
             </p>
           )}
@@ -175,7 +195,7 @@ export function DaySheet({ walkin: w, saved, onSave, onClose }: { walkin: Walkin
               >
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold">{REMINDERS[kind].label}</span>
-                  <span className="block text-xs text-slate-500">{usable ? REMINDERS[kind].hint : "This time has already passed"}</span>
+                  <span className="block text-xs text-slate-600">{usable ? REMINDERS[kind].hint : "This time has already passed"}</span>
                 </span>
                 <span className={`relative h-7 w-12 shrink-0 rounded-full transition ${active ? "bg-royal" : "bg-slate-300"}`}>
                   <span className={`absolute top-0.5 size-6 rounded-full bg-white shadow transition-all ${active ? "left-[22px]" : "left-0.5"}`} />
@@ -184,11 +204,8 @@ export function DaySheet({ walkin: w, saved, onSave, onClose }: { walkin: Walkin
             );
           })}
         </div>
-        <p className="mt-2 text-xs text-slate-500">
-          {perm === "denied"
-            ? "Notifications are blocked for Valky in your browser, so reminders show inside the app when you open it."
-            : "Reminders appear in Valky, and as a notification while the app is open or in the background."}{" "}
-          For an alert that rings even when Valky is closed, add the drive to your phone calendar.
+        <p className="mt-2 text-xs text-slate-600">
+          Reminders appear in Valky{perm === "granted" ? " and as a phone notification" : ""}. Add to Phone Calendar (.ics) for offline alerts.
         </p>
       </fieldset>
 
@@ -209,7 +226,7 @@ export function DaySheet({ walkin: w, saved, onSave, onClose }: { walkin: Walkin
           Add to Phone Calendar (.ics)
         </button>
         {exported && (
-          <p role="status" className="text-center text-xs text-slate-500">
+          <p role="status" className="text-center text-xs text-slate-600">
             Calendar file downloaded. Open it to add the event with both alerts. Made on this phone; nothing was sent anywhere.
           </p>
         )}
@@ -260,7 +277,7 @@ export function InsiderBrief({ walkin: w, compact = false, className = "" }: { w
       <h3 className="flex items-center gap-2 text-sm font-bold text-royal">
         <Icon name="sparkle" className="size-4 shrink-0" />
         {title}
-        {sample && <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-500">Sample</span>}
+        {sample && <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600">Sample</span>}
       </h3>
       {n === 0 ? (
         <p className="mt-1.5 text-sm text-slate-600">
@@ -273,18 +290,18 @@ export function InsiderBrief({ walkin: w, compact = false, className = "" }: { w
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {summary.reality.map((b) => (
-              <span key={b.key} className="rounded-full bg-white/85 px-2.5 py-1 text-xs font-semibold text-royal">
+              <span key={b.key} className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-royal">
                 {b.text}
               </span>
             ))}
-            {summary.rounds && <span className="rounded-full bg-white/85 px-2.5 py-1 text-xs font-semibold text-slate-700">{summary.rounds}</span>}
+            {summary.rounds && <span className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-slate-700">{summary.rounds}</span>}
           </div>
           {questions.length > 0 && (
             <>
-              <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Exact questions asked</p>
+              <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-600">Exact questions asked</p>
               <ul className="mt-1.5 grid gap-1.5">
                 {questions.map((q, i) => (
-                  <li key={i} className="rounded-xl bg-white/85 px-3 py-2 text-sm">
+                  <li key={i} translate="no" className="rounded-xl bg-white px-3 py-2 text-sm">
                     {q.text}
                   </li>
                 ))}
@@ -301,7 +318,7 @@ export function InsiderBrief({ walkin: w, compact = false, className = "" }: { w
               Tailor resume
             </Link>
           </div>
-          <p className="mt-2 text-xs text-slate-500">
+          <p className="mt-2 text-xs text-slate-600">
             {sample
               ? "Sample brief for this demo listing. Real reports appear here once accounts are connected."
               : "Reported by attendees, not checked by Valky. Your day may differ."}
@@ -313,23 +330,6 @@ export function InsiderBrief({ walkin: w, compact = false, className = "" }: { w
 }
 
 /* ---------- Reminder scheduler ---------- */
-
-/** Shows a system notification when the user has allowed them. Never throws. */
-async function systemNotify(n: Notice) {
-  if (permission() !== "granted") return;
-  const url = n.links[0]?.href ?? "/";
-  try {
-    const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
-    if (reg) return void (await reg.showNotification(n.title, { body: n.body, tag: n.key, data: { url } }));
-    const note = new Notification(n.title, { body: n.body, tag: n.key });
-    note.onclick = () => {
-      window.focus();
-      window.location.assign(url);
-    };
-  } catch {
-    // The in-app reminder is already on screen.
-  }
-}
 
 const CHECK_MS = 30_000;
 
@@ -388,6 +388,17 @@ export function Reminders() {
           read: false,
         });
       }
+      // Time to leave for today's first drive, from the same schedule Home and My Day show.
+      const today = plan.filter((w) => w.dayOffset === 0);
+      const arrival = arrivalByKey(readStored<string>(KEYS.arrival, ""));
+      const homeName = readStored<string>(KEYS.home, "");
+      const origin = arrival ?? areaPoint(homeName);
+      const dayPlan = origin ? buildDayPlan(today, origin, { originLabel: arrival ? arrival.name : homeName, transit: transitName(), rain: readStored<boolean>(KEYS.rain, false) }) : null;
+      const leaveStep = dayPlan?.items.find((i) => i.kind === "leave");
+      if (dayPlan && dayPlan.leaveMin !== null && leaveStep) {
+        const leave = leaveNotice(dayPlan.drives[0], dayPlan.leaveMin, leaveStep.detail, delivered, now);
+        if (leave) fresh.push(leave);
+      }
       if (fresh.length === 0) return;
       writeStored(KEYS.notices, addNotices(delivered, fresh, now));
       fresh.forEach((n) => void systemNotify(n));
@@ -410,16 +421,16 @@ export function Reminders() {
 
   return (
     <div className="pointer-events-none fixed inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-50 mx-auto max-w-md lg:left-auto lg:right-6 lg:mx-0 print:hidden">
-      <div role="alert" className={`glass pointer-events-auto rounded-xl p-4 shadow-lg ${top.kind === "filled" ? "border-amber-300/70! bg-amber-50/90!" : "bg-white!"}`}>
+      <div role="alert" className={`card pointer-events-auto rounded-xl p-4 shadow-lg ${top.kind === "filled" ? "border-amber-300/70! bg-amber-50!" : "bg-white!"}`}>
         <div className="flex items-start gap-3">
-          <span className={`flex size-9 shrink-0 items-center justify-center rounded-2xl ${top.kind === "filled" ? "bg-amber-100 text-amber-800" : "bg-royal/10 text-royal"}`}>
-            <Icon name={top.kind === "filled" ? "alert" : "bell"} className="size-[18px]" />
+          <span className={`flex size-9 shrink-0 items-center justify-center rounded-2xl ${top.kind === "filled" ? "bg-amber-100 text-amber-800" : "bg-tint text-royal"}`}>
+            <Icon name={top.kind === "filled" ? "alert" : top.kind === "leave" ? "navigate" : "bell"} className="size-[18px]" />
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold leading-snug">{top.title}</p>
             <p className="mt-0.5 text-[13px] leading-snug text-slate-600">{top.body}</p>
           </div>
-          <button type="button" onClick={() => markRead(top.key)} aria-label="Dismiss reminder" className="-mr-1 -mt-1 flex size-9 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100">
+          <button type="button" onClick={() => markRead(top.key)} aria-label="Dismiss reminder" className="-mr-1 -mt-1 flex size-9 shrink-0 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100">
             <Icon name="x" className="size-4" />
           </button>
         </div>

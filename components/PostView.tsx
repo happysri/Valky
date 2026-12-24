@@ -34,7 +34,7 @@ export function PostView() {
             role="tab"
             aria-selected={kind === value}
             onClick={() => setKind(value)}
-            className={`min-h-14 rounded-xl px-2 transition ${kind === value ? "bg-white text-ink shadow-sm" : "text-slate-500"}`}
+            className={`min-h-14 rounded-xl px-2 transition ${kind === value ? "bg-white text-ink shadow-sm" : "text-slate-600"}`}
           >
             <span className="block text-sm font-semibold">{label}</span>
             <span className="block text-[11px]">{hint}</span>
@@ -43,7 +43,7 @@ export function PostView() {
       </div>
 
       {auth.status === "off" ? (
-        <Notice title="Posting is not connected yet" body="This server has no accounts backend, so submissions cannot be saved." />
+        <Notice title="Recruiter posting opens soon" body="Verified company posting is not open yet. Please check back shortly." />
       ) : auth.status !== "user" ? (
         <Notice
           title="Sign in to post"
@@ -65,9 +65,9 @@ export function PostView() {
 
 function Notice({ title, body, action }: { title: string; body: string; action?: React.ReactNode }) {
   return (
-    <div className="glass rounded-xl px-6 py-10 text-center">
+    <div className="card rounded-xl px-6 py-10 text-center">
       <p className="text-base font-semibold">{title}</p>
-      <p className="mx-auto mt-1 max-w-xs text-sm text-slate-500">{body}</p>
+      <p className="mx-auto mt-1 max-w-xs text-sm text-slate-600">{body}</p>
       {action && <div className="mt-5 flex justify-center">{action}</div>}
     </div>
   );
@@ -121,7 +121,7 @@ function StudentForm() {
   };
 
   return (
-    <form onSubmit={submit} className="glass grid gap-4 rounded-xl p-4">
+    <form onSubmit={submit} className="card grid gap-4 rounded-xl p-4">
       <p className="flex items-start gap-3 rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">
         <Icon name="sparkle" className="mt-0.5 size-5 shrink-0" />
         <span>
@@ -147,9 +147,9 @@ function StudentForm() {
           type="file"
           accept="image/jpeg,image/png,image/webp"
           onChange={(e) => setPoster(e.target.files?.[0] ?? null)}
-          className="block w-full text-sm text-slate-600 file:mr-3 file:min-h-11 file:rounded-2xl file:border-0 file:bg-royal/10 file:px-4 file:text-sm file:font-semibold file:text-royal"
+          className="block w-full text-sm text-slate-600 file:mr-3 file:min-h-11 file:rounded-2xl file:border-0 file:bg-tint file:px-4 file:text-sm file:font-semibold file:text-royal"
         />
-        <span className="mt-1 block text-xs text-slate-400">JPG, PNG or WebP, up to 2 MB.</span>
+        <span className="mt-1 block text-xs text-slate-600">JPG, PNG or WebP, up to 2 MB.</span>
       </label>
       <ResultLine result={result} />
       <button type="submit" disabled={busy} className={`${btnPrimary} w-full`}>
@@ -193,15 +193,15 @@ function RecruiterForm() {
   );
 
   return (
-    <form onSubmit={submit} className="glass grid gap-3 rounded-xl p-4">
-      <p className="flex items-start gap-3 rounded-2xl bg-royal/10 p-3 text-sm text-slate-700">
+    <form onSubmit={submit} className="card grid gap-3 rounded-xl p-4">
+      <p className="flex items-start gap-3 rounded-2xl bg-tint p-3 text-sm text-slate-700">
         <Icon name="shield" className="mt-0.5 size-5 shrink-0 text-royal" />
         <span>Drives posted from an official company email are reviewed and listed as <strong className="font-semibold">Direct Company</strong>.</span>
       </p>
       <label className="block">
         <span className="mb-1.5 block text-sm font-medium text-slate-600">Official company email</span>
         <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@yourcompany.com" inputMode="email" className={inputCls} />
-        <span className="mt-1 block text-xs text-slate-400">Personal mailboxes such as Gmail are not accepted.</span>
+        <span className="mt-1 block text-xs text-slate-600">Personal mailboxes such as Gmail are not accepted.</span>
       </label>
       {field("Company", "company", { required: true, maxLength: 120 })}
       {field("Role", "role", { required: true, maxLength: 160 })}

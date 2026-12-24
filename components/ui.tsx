@@ -5,21 +5,26 @@ import type { ReactNode } from "react";
 import { calendarDay, relativeDay } from "@/lib/format";
 import { useHydrated } from "@/lib/hooks";
 
+/** The primary action: Warm Orange. Dark text, because white on this orange is only 3.6:1. */
 export const btnPrimary =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-royal px-5 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(30,64,175,0.28),inset_0_1px_0_rgba(255,255,255,0.25)] transition hover:bg-blue-900 disabled:opacity-50";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-action px-5 text-sm font-bold text-ink transition hover:brightness-95 disabled:opacity-50";
+
+/** A secondary call to action in the accent colour. */
+export const btnAccent =
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-royal px-5 text-sm font-semibold text-white transition hover:brightness-95 disabled:opacity-50";
 
 export const btnGhost =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/80 bg-white/70 px-5 text-sm font-semibold text-slate-700 shadow-[0_2px_10px_rgba(15,23,42,0.06),inset_0_1px_0_#fff] ring-1 ring-slate-900/5 transition hover:bg-white disabled:opacity-50";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line bg-white px-5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50";
 
 export const inputCls =
-  "w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-[15px] text-ink placeholder:text-slate-400 outline-none transition focus:border-royal focus:ring-2 focus:ring-royal/15";
+  "w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-[15px] text-ink placeholder:text-slate-500 outline-none transition focus:border-royal focus:ring-2 focus:ring-royal/15";
 
 export function PageHeader({ title, subtitle, action }: { title: string; subtitle: string; action?: ReactNode }) {
   return (
     <header className="mb-3 flex items-end justify-between gap-3 print:hidden">
       <div>
         <h1 className="sr-only">{title}</h1>
-        <p className="text-[13px] text-slate-500">{subtitle}</p>
+        <p className="text-[13px] text-slate-600">{subtitle}</p>
       </div>
       {action}
     </header>
@@ -33,7 +38,7 @@ export function Chip({ active, onClick, children }: { active: boolean; onClick: 
       onClick={onClick}
       aria-pressed={active}
       className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-medium ${
-        active ? "bg-royal text-white shadow-[0_4px_14px_rgba(30,64,175,0.28)]" : "border border-white/80 bg-white/70 text-slate-600 ring-1 ring-slate-900/5 hover:bg-white"
+        active ? "bg-royal text-white" : "border border-line bg-white text-slate-600 hover:bg-slate-50"
       }`}
     >
       {children}
@@ -55,16 +60,16 @@ export function DayLabel({ offset }: { offset: number }) {
   return (
     <>
       {relativeDay(offset)}
-      {hydrated && <span className="text-slate-400"> · {calendarDay(offset)}</span>}
+      {hydrated && <span className="text-slate-600"> · {calendarDay(offset)}</span>}
     </>
   );
 }
 
 export function EmptyState({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
   return (
-    <div className="glass rounded-xl px-6 py-12 text-center">
+    <div className="card rounded-xl px-6 py-12 text-center">
       <p className="text-base font-semibold">{title}</p>
-      <p className="mx-auto mt-1 max-w-xs text-sm text-slate-500">{body}</p>
+      <p className="mx-auto mt-1 max-w-xs text-sm text-slate-600">{body}</p>
       {action && <div className="mt-5 flex justify-center">{action}</div>}
     </div>
   );
@@ -73,7 +78,7 @@ export function EmptyState({ title, body, action }: { title: string; body: strin
 /** A row of sub-tabs that keeps a window to one short panel at a time instead of one long page. */
 export function Tabs<T extends string>({ label, value, onChange, tabs }: { label: string; value: T; onChange: (v: T) => void; tabs: readonly (readonly [T, string])[] }) {
   return (
-    <div role="tablist" aria-label={label} className="mb-3 flex rounded-full border border-white/80 bg-slate-900/5 p-1 shadow-[inset_0_1px_2px_rgba(15,23,42,0.06)] print:hidden">
+    <div role="tablist" aria-label={label} className="mb-4 flex rounded-full border border-line bg-slate-100 p-1 print:hidden">
       {tabs.map(([key, text]) => (
         <button
           key={key}
@@ -81,12 +86,29 @@ export function Tabs<T extends string>({ label, value, onChange, tabs }: { label
           role="tab"
           aria-selected={value === key}
           onClick={() => onChange(key)}
-          className={`relative min-h-9 flex-1 rounded-full px-2 text-[13px] font-semibold leading-tight transition ${value === key ? "text-royal" : "text-slate-500"}`}
+          className={`relative min-h-9 flex-1 rounded-full px-2 text-[13px] font-semibold leading-tight transition ${value === key ? "text-royal" : "text-slate-600"}`}
         >
-          {value === key && <motion.span layoutId={`lens-${label}`} transition={{ type: "spring", stiffness: 380, damping: 30 }} className="absolute inset-0 rounded-full border border-white bg-white shadow-[0_2px_10px_rgba(30,64,175,0.14)]" />}
+          {value === key && <motion.span layoutId={`lens-${label}`} transition={{ type: "spring", stiffness: 380, damping: 30 }} className="absolute inset-0 rounded-full border border-line bg-white" />}
           <span className="relative">{text}</span>
         </button>
       ))}
     </div>
+  );
+}
+
+/**
+ * Says plainly where a feature does its work. "device": nothing leaves the phone.
+ * "cloud": the text named in `children` is sent to an AI service on the internet.
+ * The two look different on purpose, so a student never has to guess.
+ */
+export function DataNote({ where, children, className = "" }: { where: "device" | "cloud"; children: ReactNode; className?: string }) {
+  const device = where === "device";
+  return (
+    <p data-testid="data-note" data-where={where} className={`flex items-start gap-2 text-xs leading-relaxed text-slate-600 ${className}`}>
+      <span className={`mt-px inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${device ? "border border-emerald-200 bg-emerald-50 text-verified-ink" : "bg-tint text-royal"}`}>
+        {device ? "On this phone" : "Cloud AI"}
+      </span>
+      <span>{children}</span>
+    </p>
   );
 }

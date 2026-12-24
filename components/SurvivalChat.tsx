@@ -90,7 +90,7 @@ export function SurvivalChat() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Open Survival Chat"
-        className="glass fixed bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.5rem)] right-4 z-40 flex size-14 items-center justify-center rounded-full text-royal shadow-[0_12px_32px_rgb(15,23,42,0.16)] transition active:scale-95 lg:bottom-6 lg:right-6 print:hidden"
+        className="card fixed bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.5rem)] right-4 z-40 flex size-14 items-center justify-center rounded-full text-royal shadow-[0_12px_32px_rgb(15,23,42,0.16)] transition active:scale-95 lg:bottom-6 lg:right-6 print:hidden"
       >
         <Icon name="chat" className="size-6" />
       </button>
@@ -104,14 +104,14 @@ export function SurvivalChat() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="chat-title"
-        className="glass absolute inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] flex max-h-[86dvh] flex-col rounded-2xl bg-white! shadow-xl lg:inset-x-auto lg:bottom-6 lg:right-6 lg:max-h-[min(46rem,calc(100dvh-3rem))] lg:w-[26rem]"
+        className="card absolute inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] flex max-h-[86dvh] flex-col rounded-2xl bg-white! shadow-xl lg:inset-x-auto lg:bottom-6 lg:right-6 lg:max-h-[min(46rem,calc(100dvh-3rem))] lg:w-[26rem]"
       >
         <header className="flex items-center justify-between gap-3 px-4 pb-2 pt-4">
           <div>
             <h2 id="chat-title" className="text-base font-bold">
               Survival Chat
             </h2>
-            <p className="text-xs text-slate-500">Prints, budget food and what to carry.</p>
+            <p className="text-xs text-slate-600">Prints, budget food and what to carry.</p>
           </div>
           <button
             ref={closeRef}
@@ -125,7 +125,7 @@ export function SurvivalChat() {
         </header>
 
         <label className="block px-4 pb-3">
-          <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-400">Near venue</span>
+          <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">Near venue</span>
           <select value={venue.id} onChange={(e) => setPickedVenue(e.target.value)} className={`${inputCls} py-2.5`}>
             {planned.length > 0 && (
               <optgroup label="Your day plan">
@@ -168,7 +168,7 @@ export function SurvivalChat() {
                 key={p.topic}
                 type="button"
                 onClick={() => ask(p.label, p.topic)}
-                className="min-h-10 shrink-0 rounded-full bg-royal/10 px-3.5 text-sm font-semibold text-royal transition active:scale-[0.97]"
+                className="min-h-10 shrink-0 rounded-full bg-tint px-3.5 text-sm font-semibold text-royal transition active:scale-[0.97]"
               >
                 {p.label}
               </button>
@@ -224,17 +224,17 @@ function Answer({ topic, venueId }: { topic: Topic | "unknown"; venueId: string 
         <article key={place.id} className="rounded-2xl border border-line bg-white p-3">
           <div className="flex items-start justify-between gap-3">
             <h3 className="font-semibold leading-snug">{place.name}</h3>
-            <span className="shrink-0 rounded-full bg-royal/10 px-2.5 py-1 text-xs font-bold text-royal">
+            <span className="shrink-0 rounded-full bg-tint px-2.5 py-1 text-xs font-bold text-royal">
               {topic === "print" ? `₹${place.price}/page` : `₹${place.price}`}
             </span>
           </div>
-          <p className="mt-1 text-sm text-slate-600">{place.detail}</p>
-          <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
+          <p translate="no" className="mt-1 text-sm text-slate-600">{place.detail}</p>
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-600">
             <Icon name="clock" className="size-3.5" />
             {place.hours}
           </p>
           <div className="mt-2 flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500">≈ {formatKm(km)} from venue</span>
+            <span className="text-xs font-medium text-slate-600">≈ {formatKm(km)} from venue</span>
             <a
               href={mapsPlaceUrl(place)}
               target="_blank"
@@ -247,7 +247,7 @@ function Answer({ topic, venueId }: { topic: Topic | "unknown"; venueId: string 
           </div>
         </article>
       ))}
-      <p className="text-xs text-slate-400">Sample places for demonstration. Call ahead to confirm hours.</p>
+      <p className="text-xs text-slate-600">Sample places for demonstration. Call ahead to confirm hours.</p>
     </div>
   );
 }
@@ -264,9 +264,9 @@ function Checklist({ venue }: { venue: Walkin }) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="font-semibold leading-snug">7:30 AM interview checklist</h3>
-          <p className="text-xs text-slate-500">Before you leave for {venue.company}</p>
+          <p className="text-xs text-slate-600">Before you leave for {venue.company}</p>
         </div>
-        <span className="shrink-0 rounded-full bg-royal/10 px-2.5 py-1 text-xs font-bold text-royal">
+        <span className="shrink-0 rounded-full bg-tint px-2.5 py-1 text-xs font-bold text-royal">
           {done}/{items.length}
         </span>
       </div>
@@ -280,9 +280,9 @@ function Checklist({ venue }: { venue: Walkin }) {
                   type="checkbox"
                   checked={checked}
                   onChange={() => setPacked((p) => toggle(p, item))}
-                  className="size-5 accent-[#1E40AF]"
+                  className="size-5 accent-[var(--color-royal)]"
                 />
-                <span className={`text-sm ${checked ? "text-slate-400 line-through" : ""}`}>{item}</span>
+                <span className={`text-sm ${checked ? "text-slate-600 line-through" : ""}`}>{item}</span>
               </label>
             </li>
           );

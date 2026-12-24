@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { calendarDay, relativeDay, timeWindow } from "@/lib/format";
+import { calendarDay, relativeDay, time12, timeWindow } from "@/lib/format";
 import { mapsPlaceUrl } from "@/lib/geo";
 import { dayCount, firstOffset, isMultiDay, lastOffset } from "@/lib/multiday";
 import type { CrowdStatus, Walkin } from "@/lib/types";
@@ -17,7 +17,8 @@ export const CROWD: Record<CrowdStatus, { label: string; pill: string; dot: stri
   closed: { label: "Gate Closed", pill: "bg-red-50 text-red-700", dot: "bg-red-500" },
 };
 
-const MONOGRAM_TONES = ["bg-blue-100 text-blue-800", "bg-violet-100 text-violet-800", "bg-emerald-100 text-emerald-800", "bg-amber-100 text-amber-800", "bg-rose-100 text-rose-800", "bg-cyan-100 text-cyan-800"];
+/** Monogram badges: one tint for every company, never a logo. */
+const MONOGRAM_TONES = ["bg-tint text-royal"];
 
 export function Monogram({ name, className = "size-12 text-base" }: { name: string; className?: string }) {
   const initials = name
@@ -48,10 +49,35 @@ export function VerifyBadge({ verified, source }: { verified: boolean; source?: 
     );
   }
   return (
-    <Pill className={source === "direct" ? "bg-royal/10 text-royal" : "bg-emerald-50 text-emerald-700"}>
+    <Pill className="border border-emerald-200 bg-emerald-50 text-verified-ink">
       <Icon name="shield" className="size-3.5" />
       {source === "direct" ? "Direct Company" : source === "drive" ? "Verified Drive" : "Verified"}
     </Pill>
+  );
+}
+
+/**
+ * For a drive the admin approved: when it was last confirmed, and the last entry time.
+ * "Today" is only claimed when the confirmation really was today; otherwise the date shows.
+ */
+export function VerifiedStamp({ walkin: w, className = "" }: { walkin: Pick<Walkin, "verifiedAt" | "gateCutoff">; className?: string }) {
+  if (!w.verifiedAt) return null;
+  const at = new Date(w.verifiedAt);
+  const time = time12(`${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`);
+  const today = at.toDateString() === new Date().toDateString();
+  return (
+    <span data-testid="verified-stamp" className={`flex flex-wrap gap-1.5 ${className}`} suppressHydrationWarning>
+      <Pill className="num border border-emerald-200 bg-emerald-50 text-verified-ink">
+        <Icon name="shield" className="size-3.5" />
+        <span data-testid="verified-today">{today ? "Verified Today" : `Verified ${at.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`} • {time}</span>
+      </Pill>
+      {w.gateCutoff && (
+        <Pill className="num bg-amber-50 text-amber-800">
+          <Icon name="clock" className="size-3.5" />
+          <span data-testid="gate-cutoff">Gate Cutoff: {time12(w.gateCutoff)}</span>
+        </Pill>
+      )}
+    </span>
   );
 }
 

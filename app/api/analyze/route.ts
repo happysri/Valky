@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { asksForFee, basicExtract, type Extracted } from "@/lib/extract";
 import { extractWalkin, geminiConfigured } from "@/lib/server/gemini";
+import { db } from "@/lib/server/db";
 import { fail, rateLimited, readJson, sameOrigin } from "@/lib/server/http";
+import { cachedParse, storeParse } from "@/lib/server/parsecache";
+import { parseHash } from "@/lib/server/parsehash";
+import { DAILY_LIMITS, refundQuota, subjectOf, takeQuota } from "@/lib/server/usage";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -46,10 +50,18 @@ function cleanItem(raw: Record<string, unknown>): Extracted {
 
 const indiaToday = () => new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date())}T00:00:00`);
 
+type Parsed = { item: Extracted; fee: boolean; isWalkin: boolean };
+
 /**
- * POST { text?, image? } -> { item, fee, isWalkin, source }
+ * POST { text?, image? } -> { item, fee, isWalkin, source, cached, limit }
  * Reads one pasted walk-in post or poster. Nothing is saved here: the user confirms the
  * details first, and saving is a separate, signed-in call.
+ *
+ * Cost control, in order:
+ *  1. The post is normalised and hashed. A hash Valky has read before is answered from the
+ *     database with no AI call, and does not count against the daily allowance.
+ *  2. Each person gets DAILY_LIMITS.parse AI reads a day. Past that, pasted text is read by
+ *     the built-in reader (no AI); a poster cannot be read until tomorrow.
  */
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return fail(403, "forbidden", "Cross-site request blocked.");
@@ -62,22 +74,46 @@ export async function POST(request: Request) {
   if (text.length < 20 && !image) return fail(400, "bad_request", "Paste the walk-in post (at least a line or two) or upload its poster.");
 
   const feeInText = asksForFee(text);
+  const max = DAILY_LIMITS.parse;
+  let limit: { used: number; max: number; reached: boolean } | null = null;
+
   if (geminiConfigured()) {
-    try {
-      const raw = await extractWalkin(text, image ? { mimeType: image.type, data: image.data } : undefined);
-      return Response.json({
-        item: cleanItem(raw),
-        fee: feeInText || raw.asksForPayment === true,
-        isWalkin: raw.isWalkin !== false,
-        source: "gemini",
-      });
-    } catch (error) {
-      console.error("Analyze: Gemini failed", error);
-      // Fall through to the built-in reader when there is text to read.
+    const hash = parseHash(text, image?.data);
+    const store = process.env.DATABASE_URL ? db() : null;
+    if (store) {
+      try {
+        const hit = await cachedParse<Parsed>(store, hash);
+        if (hit) return Response.json({ item: hit.item, fee: feeInText || hit.fee === true, isWalkin: hit.isWalkin !== false, source: "gemini", cached: true, limit: null });
+      } catch (error) {
+        console.error("Analyze: cache read failed", error);
+      }
+    }
+
+    const subject = subjectOf(request);
+    const quota = await takeQuota(subject, "parse").catch((error) => {
+      console.error("Analyze: allowance check failed", error);
+      // Fail closed: without a working counter, do not spend on the AI.
+      return { ok: false, used: max, max };
+    });
+    limit = { used: quota.used, max, reached: !quota.ok };
+    if (quota.ok) {
+      try {
+        const raw = await extractWalkin(text, image ? { mimeType: image.type, data: image.data } : undefined);
+        const parsed: Parsed = { item: cleanItem(raw), fee: feeInText || raw.asksForPayment === true, isWalkin: raw.isWalkin !== false };
+        if (store) await storeParse(store, hash, parsed).catch((error) => console.error("Analyze: cache write failed", error));
+        return Response.json({ ...parsed, source: "gemini", cached: false, limit });
+      } catch (error) {
+        console.error("Analyze: Gemini failed", error);
+        // The read did not happen, so it is not charged. Fall through to the built-in reader.
+        await refundQuota(subject, "parse");
+        limit = { used: Math.max(0, quota.used - 1), max, reached: false };
+      }
+    } else if (text.length < 20) {
+      return fail(429, "daily_limit", `You have used today's ${max} AI reads. A poster needs the AI reader, so paste the text of the post instead, or try again tomorrow.`);
     }
   }
   if (text.length < 20) {
     return fail(503, "not_configured", "Reading a poster needs the AI parser, which is not available right now. Paste the text of the post instead.");
   }
-  return Response.json({ item: basicExtract(text, indiaToday()), fee: feeInText, isWalkin: true, source: "basic" });
+  return Response.json({ item: basicExtract(text, indiaToday()), fee: feeInText, isWalkin: true, source: "basic", cached: false, limit });
 }

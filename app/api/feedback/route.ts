@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { WALKINS } from "@/lib/data";
+import { listedDrives } from "@/lib/server/feed";
 import { DRIVE_KEY_RE, REALITY_KEYS, ROUND_KEYS, checkChips, checkQuestion } from "@/lib/feedback";
 import { MAX_DAYS, dayNumberAt, runsOn } from "@/lib/multiday";
 import { requireUser } from "@/lib/server/auth";
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
 
   // Feedback is only for a drive that is happening today and has already opened.
   // The day of a multi-day drive comes from the server's calendar, never from the app.
-  const walkin = WALKINS.find((w) => w.id === body.data.drive);
+  const walkin = (await listedDrives()).find((w) => w.id === body.data.drive);
   if (!walkin) return fail(404, "unknown_drive", "This drive is not listed.");
   if (!runsOn(walkin, 0) || indiaTime() < walkin.start) {
     return fail(409, "not_started", "You can share your experience once the drive has started.");

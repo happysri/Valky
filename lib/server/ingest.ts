@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { asksForFee } from "../extract";
+import { storeParse } from "./parsecache";
+import { parseHash } from "./parsehash";
 
 /** Minimal database surface so the same code runs on `pg` in production and in tests. */
 export type Db = { query: (text: string, params: unknown[]) => Promise<{ rows: unknown[] }> };
@@ -32,6 +35,8 @@ export const IngestItemSchema = z.object({
   skills: z.array(text(60)).max(20).default([]),
   roleType: z.enum(["it", "nonit", "voice", "finance", "core"]).optional(),
   sourceUrl: z.string().url().max(500).optional(),
+  /** The post as it was found. Checked for fee wording and hashed so the same forward is never read by the AI twice. */
+  sourceText: z.string().max(6000).optional(),
 });
 
 export const IngestBodySchema = z.object({
@@ -55,6 +60,10 @@ export type IngestResult = {
   received: number;
   inserted: number;
   duplicates: number;
+  /** Of the inserted rows: waiting in the admin queue. */
+  pending: number;
+  /** Of the inserted rows: held back because the post mentions a fee, deposit or training charge. */
+  quarantined: number;
   invalid: { index: number; error: string }[];
 };
 
@@ -62,19 +71,25 @@ export type IngestResult = {
 export const dedupeKey = (i: Pick<IngestItem, "company" | "date" | "area">) =>
   `${i.company.toLowerCase()}|${i.date}|${i.area.toLowerCase()}`;
 
-// Rows are unverified unless the caller (an admin action) explicitly says otherwise.
+/** Every field a fee demand could hide in. */
+export const feeText = (i: Partial<IngestItem>) =>
+  [i.sourceText, i.company, i.role, i.eligibility, i.salary, i.landmark, i.venue].filter(Boolean).join("\n");
+
+// Rows wait in the admin queue ('pending') unless the caller is an admin action that verified them.
 const INSERT_SQL = `
 INSERT INTO walkins
   (company, role, city, area, landmark, venue, lat, lng, drive_date, start_time, end_time,
-   eligibility, salary, skills, role_type, ingest_source, source_url, verified, source_type, end_date)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+   eligibility, salary, skills, role_type, ingest_source, source_url, verified, source_type, end_date,
+   status, fee_flag, parse_hash, source_text, verified_at, gate_cutoff)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+        $21, $22, $23, $24, CASE WHEN $21 = 'approved' THEN now() END, CASE WHEN $21 = 'approved' THEN $11::time END)
 ON CONFLICT (lower(btrim(company)), drive_date, lower(btrim(area))) DO NOTHING
 RETURNING id`;
 
 export type IngestOptions = { verifiedAs?: "direct" | "drive" };
 
 export async function ingestWalkins(db: Db, source: string, rawItems: unknown[], opts: IngestOptions = {}): Promise<IngestResult> {
-  const result: IngestResult = { received: rawItems.length, inserted: 0, duplicates: 0, invalid: [] };
+  const result: IngestResult = { received: rawItems.length, inserted: 0, duplicates: 0, pending: 0, quarantined: 0, invalid: [] };
   const seen = new Set<string>();
 
   for (const [index, raw] of rawItems.entries()) {
@@ -104,6 +119,12 @@ export async function ingestWalkins(db: Db, source: string, rawItems: unknown[],
     }
     seen.add(key);
 
+    // A post that asks candidates for money is held back whoever sent it, an admin included.
+    const fee = asksForFee(feeText(item));
+    const status = fee ? "quarantined" : opts.verifiedAs ? "approved" : "pending";
+    const text = item.sourceText?.trim() || null;
+    const hash = text ? parseHash(text) : null;
+
     const { rows } = await db.query(INSERT_SQL, [
       item.company,
       item.role,
@@ -122,14 +143,36 @@ export async function ingestWalkins(db: Db, source: string, rawItems: unknown[],
       item.roleType ?? null,
       source,
       item.sourceUrl ?? null,
-      Boolean(opts.verifiedAs),
-      opts.verifiedAs ?? null,
+      status === "approved",
+      status === "approved" ? (opts.verifiedAs ?? null) : null,
       // A one-day drive stores no end date.
       item.endDate && item.endDate !== item.date ? item.endDate : null,
+      status,
+      fee,
+      hash,
+      text,
     ]);
     // No row returned means the unique index rejected it: already in the database.
-    if (rows.length) result.inserted++;
-    else result.duplicates++;
+    if (!rows.length) {
+      result.duplicates++;
+      continue;
+    }
+    result.inserted++;
+    if (status === "pending") result.pending++;
+    if (status === "quarantined") result.quarantined++;
+    // A student who pastes this same forward later gets the answer without an AI call.
+    if (hash) {
+      const days = item.endDate ? Math.round((Date.parse(item.endDate) - Date.parse(item.date)) / 86400000) + 1 : 1;
+      await storeParse(db, hash, {
+        item: {
+          company: item.company, role: item.role, date: item.date, ...(days > 1 ? { days } : {}),
+          startTime: item.startTime, endTime: item.endTime, area: item.area, landmark: item.landmark,
+          venue: item.venue, skills: item.skills, roleType: item.roleType,
+        },
+        fee,
+        isWalkin: true,
+      }).catch((error) => console.error("Could not cache the parse", error));
+    }
   }
 
   return result;

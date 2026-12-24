@@ -62,4 +62,4 @@ export const PRINT_MAX_RATE = 2;
 export const FOOD_MAX_PRICE = 80;
 
 /** The spec's 7:30 AM checklist. */
-export const MORNING_CHECKLIST = ["2 Resume Copies", "Aadhaar Copy", "2 Photos", "Formal Attire"];
+export const MORNING_CHECKLIST = ["2 Resume Copies", "Aadhaar Photo ID", "2 Passport Photos", "Formal Attire & Shoes"];

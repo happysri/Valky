@@ -3,51 +3,57 @@
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { LayoutRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useContext, useRef, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useContext, useEffect, useRef, type ReactNode } from "react";
 import { CITIES, setActiveCity, type CityKey } from "@/lib/city";
 import { EMPTY_IDS, KEYS, useOnline, useStored } from "@/lib/hooks";
 import { useLang, useT } from "@/lib/i18n";
-import { useCity } from "@/lib/walkins";
+import { FeedSync, useCity } from "@/lib/walkins";
+import { AutoTranslate } from "./AutoTranslate";
 import { AuthProvider } from "./Auth";
 import { DriveDrawer } from "./Drawer";
 import { GateProvider } from "./Gate";
 import { SaverToggle, useSaver } from "./Ground";
 import { Icon, Logo, type IconName } from "./icons";
 import { Reminders } from "./MultiDay";
+import { Bell } from "./Notify";
+import { Onboarding } from "./Onboarding";
 import { useReferralCapture } from "./Refer";
 import { SaverView } from "./Saver";
 
+/** The four top-level screens. Only these carry the bottom bar. */
 const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: "/", label: "Home", icon: "home" },
   { href: "/walkins", label: "Walk-ins", icon: "briefcase" },
   { href: "/plan", label: "My Day", icon: "route" },
   { href: "/profile", label: "Profile", icon: "user" },
 ];
+export const isTopLevel = (pathname: string) => NAV.some((n) => n.href === pathname);
 
-/** The name shown in the Back bar for each workspace. */
-const TITLES: [prefix: string, title: string][] = [
-  ["/walkins", "Walk-ins"],
-  ["/plan", "My Day"],
-  ["/profile", "Profile"],
-  ["/route", "Route & Fares"],
-  ["/nearby", "Print & Food"],
-  ["/resume", "Resume Studio"],
-  ["/prep", "Pocket Coach"],
-  ["/gatepass", "Gate Pass"],
-  ["/analyze", "Paste Drive"],
-  ["/refer", "Refer & Earn"],
-  ["/interview", "Mock Interview"],
-  ["/post", "Post a Walk-in"],
-  ["/updates", "Updates"],
-  ["/admin", "Admin Ingest"],
+/** Pushed screens: the name in the Back header, and where Back goes when the screen was opened directly. */
+const SCREENS: [prefix: string, title: string, parent: string][] = [
+  ["/route", "Route & Fares", "/"],
+  ["/nearby", "Print & Food", "/"],
+  ["/resume", "Resume Studio", "/"],
+  ["/prep", "Pocket Coach", "/"],
+  ["/gatepass", "Offline Gate Pass", "/"],
+  ["/analyze", "Paste Drive", "/"],
+  ["/refer", "Refer & Earn", "/profile"],
+  ["/interview", "Mock Interview", "/prep"],
+  ["/post", "Post a Walk-in", "/profile"],
+  ["/updates", "Notifications", "/"],
+  ["/admin/queue", "Review Queue", "/profile"],
+  ["/admin", "Admin Ingest", "/profile"],
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <AuthProvider>
       <GateProvider>
+        <FeedSync />
+        <AutoTranslate />
         <Shell>{children}</Shell>
+        <Onboarding />
       </GateProvider>
     </AuthProvider>
   );
@@ -64,6 +70,7 @@ function FrozenRoute({ children }: { children: ReactNode }) {
 
 function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const online = useOnline();
   const [saved] = useStored<string[]>(KEYS.saved, EMPTY_IDS);
   const saver = useSaver();
@@ -75,91 +82,107 @@ function Shell({ children }: { children: ReactNode }) {
   setActiveCity(city);
   useReferralCapture();
 
-  // Battery saver replaces the whole interface with the three things that matter at the gate.
+  // How many screens deep this visit is. Back only walks the history it made itself.
+  const depth = useRef(-1);
+  useEffect(() => {
+    depth.current += 1;
+  }, [pathname]);
+
+  // Dark / Battery Saver replaces the whole interface with the three things that matter at the gate.
   if (saver.active) return <SaverView saver={saver} />;
 
+  const top = isTopLevel(pathname);
   const home = pathname === "/";
-  const title = TITLES.find(([prefix]) => pathname.startsWith(prefix))?.[1] ?? "Valky";
-  // Screens opened from a Home tile belong to Home in the bottom bar.
-  const tab = NAV.slice(1).find((n) => pathname.startsWith(n.href))?.href ?? "/";
+  const screen = SCREENS.find(([prefix]) => pathname.startsWith(prefix));
+  const title = top ? (NAV.find((n) => n.href === pathname)?.label ?? "Valky") : (screen?.[1] ?? "Valky");
+  const back = () => {
+    if (depth.current > 0) {
+      // Stepping back also takes one step off the depth, plus the one the effect above will add.
+      depth.current -= 2;
+      router.back();
+    } else router.replace(screen?.[2] ?? "/");
+  };
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col print:max-w-none">
-        <header className="sticky top-0 z-40 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] print:hidden">
-          <div className="glass-bar overflow-hidden rounded-[1.75rem]">
-          <AnimatePresence mode="wait" initial={false}>
-            {home ? (
-              <motion.div key="hub" className="flex h-14 items-center gap-2 px-3" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.14 }}>
-                <Logo className="size-8 shrink-0" />
-                <label className="relative min-w-0">
-                  <span className="sr-only">{t("City")}</span>
-                  <select
-                    aria-label="City"
-                    value={city}
-                    onChange={(e) => setCity(e.target.value as CityKey)}
-                    className="min-h-10 max-w-full cursor-pointer appearance-none truncate rounded-full bg-transparent py-1 pl-1 pr-6 font-[family-name:var(--font-heading)] text-[15px] font-bold text-ink"
-                  >
-                    {CITIES.map((c) => (
-                      <option key={c.key} value={c.key}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </select>
-                  <Icon name="chevron" className="pointer-events-none absolute right-1 top-1/2 size-4 -translate-y-1/2 text-slate-500" />
-                </label>
-                <div className="ml-auto flex shrink-0 items-center gap-1.5">
-                  <div role="group" aria-label="Language" className="flex rounded-full border border-white/80 bg-slate-900/5 p-0.5 text-xs font-semibold">
-                    {(
-                      [
-                        ["en", "EN"],
-                        ["te", "తెలుగు"],
-                      ] as const
-                    ).map(([key, label]) => (
-                      <button
-                        key={key}
-                        type="button"
-                        aria-pressed={lang === key}
-                        onClick={() => setLang(key)}
-                        className={`min-h-8 rounded-full px-2.5 ${lang === key ? "bg-white text-royal shadow-sm" : "text-slate-500"}`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <SaverToggle saver={saver} compact />
-                </div>
-              </motion.div>
-            ) : (
-              // Inside a workspace the header is only a way back and the name of where you are.
-              <motion.div key="back" className="flex h-14 items-center gap-2 pl-2 pr-4" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: 0.14 }}>
-                <Link href="/" aria-label="Back to Home" className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full px-2 text-sm font-semibold text-royal hover:bg-royal/5">
-                  <Icon name="back" className="size-5" />
-                  {t("Back to Home")}
-                </Link>
-                <p data-testid="view-title" className="min-w-0 flex-1 truncate text-right font-[family-name:var(--font-heading)] text-[15px] font-bold">
+      <div id="app-shell" className="mx-auto flex min-h-dvh w-full max-w-md flex-col print:max-w-none">
+        <header className="sticky top-0 z-40 border-b border-line bg-white pt-[env(safe-area-inset-top)] print:hidden">
+          {top ? (
+            <div data-testid="tab-header" className="flex h-14 items-center gap-2 px-3">
+              {home ? (
+                <>
+                  {/* Narrow phones: the city name needs the room more than the mark does. */}
+                  <Logo className="size-8 shrink-0 max-[379px]:hidden" />
+                  <label className="relative min-w-0">
+                    <span className="sr-only">{t("City")}</span>
+                    <select
+                      aria-label="City"
+                      value={city}
+                      onChange={(e) => setCity(e.target.value as CityKey)}
+                      className="min-h-10 max-w-full cursor-pointer appearance-none truncate rounded-full bg-transparent py-1 pl-1 pr-6 font-[family-name:var(--font-heading)] text-[15px] font-bold text-ink"
+                    >
+                      {CITIES.map((c) => (
+                        <option key={c.key} value={c.key}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                    <Icon name="chevron" className="pointer-events-none absolute right-1 top-1/2 size-4 -translate-y-1/2 text-slate-600" />
+                  </label>
+                </>
+              ) : (
+                <p data-testid="view-title" className="min-w-0 flex-1 truncate pl-1 font-[family-name:var(--font-heading)] text-lg font-extrabold">
                   {t(title)}
                 </p>
-              </motion.div>
-            )}
-          </AnimatePresence>
+              )}
+              <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                {home && (
+                  // One button: it names the language you would switch to.
+                  <button
+                    type="button"
+                    data-testid="lang"
+                    // Always in the other language, so someone who cannot read this one can find the way back.
+                    translate="no"
+                    aria-label={lang === "en" ? "Switch to Telugu" : "Switch to English"}
+                    onClick={() => setLang(lang === "en" ? "te" : "en")}
+                    className="min-h-10 shrink-0 rounded-full border border-line bg-white px-3 text-xs font-bold text-royal"
+                  >
+                    {lang === "en" ? "తెలుగు" : "English"}
+                  </button>
+                )}
+                <SaverToggle saver={saver} compact />
+                <Bell />
+              </div>
+            </div>
+          ) : (
+            // A pushed screen: a way back and the name of where you are. No bottom bar.
+            <div data-testid="back-header" className="flex h-14 items-center gap-1 pl-1.5 pr-3">
+              <button type="button" onClick={back} data-testid="back" aria-label={t("Back")} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full pl-1.5 pr-3 text-sm font-semibold text-royal hover:bg-tint">
+                <Icon name="back" className="size-5" />
+                {t("Back")}
+              </button>
+              <p data-testid="view-title" className="min-w-0 flex-1 truncate text-right font-[family-name:var(--font-heading)] text-[15px] font-bold">
+                {t(title)}
+              </p>
+            </div>
+          )}
           {!online && (
-            <p role="status" className="flex items-center justify-center gap-1.5 bg-amber-50/90 py-1 text-xs font-medium text-amber-800">
+            <p role="status" className="flex items-center justify-center gap-1.5 bg-amber-50 py-1 text-xs font-medium text-amber-800">
               <Icon name="wifiOff" className="size-3.5" />
               {t("Offline")}
             </p>
           )}
-          </div>
         </header>
 
-        <main className="min-w-0 flex-1 px-3 pb-[5.5rem] pt-3 print:p-0">
+        {/* pb-24 keeps the last row of a list clear of the bottom bar; pushed screens have no bar to clear. */}
+        <main data-top={top} className={`min-w-0 flex-1 px-4 pt-4 print:p-0 ${top ? "pb-24" : "pb-8"}`}>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={`${pathname}:${city}`}
-              initial={{ opacity: 0, x: home ? -12 : 12 }}
+              initial={{ opacity: 0, x: top ? 0 : 12 }}
               animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: home ? 12 : -12 }}
-              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             >
               <FrozenRoute>{children}</FrozenRoute>
             </motion.div>
@@ -169,38 +192,30 @@ function Shell({ children }: { children: ReactNode }) {
         <DriveDrawer />
         <Reminders />
 
-        <nav aria-label="Main" className="glass-bar fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-40 mx-auto grid w-[calc(100%-1.5rem)] max-w-[26.5rem] grid-cols-4 rounded-full p-1 print:hidden">
-          {NAV.map((item) => {
-            const active = tab === item.href;
-            const count = item.href === "/plan" ? saved.length : 0;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={pathname === item.href ? "page" : undefined}
-                className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold ${active ? "text-royal" : "text-slate-500"}`}
-              >
-                {/* The lens: one glass highlight that glides to the tab you are on. */}
-                {active && (
-                  <motion.span
-                    layoutId="nav-lens"
-                    data-testid="nav-lens"
-                    transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                    className="absolute inset-0 rounded-full border border-white bg-white/90 shadow-[0_4px_16px_rgba(30,64,175,0.16),inset_0_1px_0_#fff]"
-                  />
-                )}
-                <Icon name={item.icon} className="relative size-[22px]" />
-                <span className="relative leading-none">{t(item.label)}</span>
-                {count > 0 && (
-                  <span className="absolute left-1/2 top-1.5 z-10 ml-2 min-w-4 rounded-full bg-royal px-1 text-center text-[10px] font-semibold leading-4 text-white">
-                    {count}
-                    <span className="sr-only"> saved</span>
+        {top && (
+          <nav aria-label="Main" data-testid="tabbar" className="fixed inset-x-0 bottom-0 z-40 mx-auto grid w-full max-w-md grid-cols-4 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] print:hidden">
+            {NAV.map((item) => {
+              const active = pathname === item.href;
+              const count = item.href === "/plan" ? saved.length : 0;
+              return (
+                <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={`relative flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${active ? "text-royal" : "text-slate-600"}`}>
+                  <span className="relative flex h-7 w-14 items-center justify-center">
+                    {/* One tint that slides to the tab you are on. */}
+                    {active && <motion.span layoutId="nav-lens" data-testid="nav-lens" transition={{ type: "spring", stiffness: 380, damping: 30 }} className="absolute inset-0 rounded-full bg-tint" />}
+                    <Icon name={item.icon} className="relative size-[22px]" />
+                    {count > 0 && (
+                      <span className="num absolute -top-1 right-1 z-10 min-w-4 rounded-full bg-royal px-1 text-center text-[10px] font-semibold leading-4 text-white">
+                        {count}
+                        <span className="sr-only"> saved</span>
+                      </span>
+                    )}
                   </span>
-                )}
-              </Link>
-            );
-          })}
-        </nav>
+                  <span className="leading-none">{t(item.label)}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        )}
       </div>
     </MotionConfig>
   );

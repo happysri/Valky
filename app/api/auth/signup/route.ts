@@ -4,12 +4,14 @@ import { hashPassword, sessionCookie } from "@/lib/server/auth";
 import { backendConfigured, db } from "@/lib/server/db";
 import { fail, rateLimited, readJson, sameOrigin } from "@/lib/server/http";
 import { linkReferral } from "@/lib/server/referrals";
+import { parseIdentity } from "@/lib/identity";
 import { isRefCode } from "@/lib/referral";
 
 export const runtime = "nodejs";
 
 const Body = z.object({
-  email: z.string().trim().toLowerCase().email().max(200),
+  // An email address or an Indian mobile number.
+  email: z.string().trim().max(200).refine((v) => parseIdentity(v) !== null),
   password: z.string().min(8).max(200),
   name: z.string().trim().max(120).optional(),
   // DPDP Act 2023: an account cannot be created without explicit consent.
@@ -33,14 +35,15 @@ export async function POST(request: Request) {
         ? "Please accept the privacy consent to create an account."
         : field === "password"
           ? "Use a password of at least 8 characters."
-          : "Enter a valid email address.",
+          : "Enter a valid 10-digit mobile number or email address.",
     );
   }
 
   try {
-    const { email, password, name, ref } = body.data;
-    const id = await createUser(db(), email, await hashPassword(password), name || null);
-    if (!id) return fail(409, "email_taken", "An account with this email already exists. Sign in instead.");
+    const { password, name, ref } = body.data;
+    const who = parseIdentity(body.data.email)!;
+    const id = await createUser(db(), who.key, await hashPassword(password), name || null, who.kind === "phone" ? who.phone : null);
+    if (!id) return fail(409, "email_taken", "An account with this mobile number or email already exists. Sign in instead.");
     if (isRefCode(ref)) {
       // A referral problem must never cost someone their sign-up.
       await linkReferral(db(), id, ref).catch((error) => console.error("Referral link failed", error));
