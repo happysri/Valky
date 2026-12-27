@@ -7,14 +7,36 @@ import { time12 } from "@/lib/format";
 import { EMPTY_IDS, KEYS, toggle, useHydrated, useStored } from "@/lib/hooks";
 import { useT } from "@/lib/i18n";
 import { MORNING_CHECKLIST } from "@/lib/places";
-import type { GatePass } from "@/lib/types";
+import { EMPTY_RESUME } from "@/lib/review";
+import type { GatePass, Resume } from "@/lib/types";
+import { useHeaderNote } from "@/lib/signals";
+import { DocThumb } from "./art";
 import { Monogram } from "./CardBits";
+import { EditorialIllustration } from "./EditorialIllustration";
 import { DrivePicker, useDrivePick } from "./DrivePicker";
 import { GateView } from "./GateCard";
 import { Icon } from "./icons";
 import { downloadIcs } from "./MultiDay";
-import { DataNote, btnAccent } from "./ui";
+import { DataNote } from "./ui";
 import { useGatePasses } from "./WalkinExtras";
+
+/** Picture, wording and one line of advice for each item of the morning checklist, in order. */
+const ESSENTIALS: { thumb: "resume" | "id" | "photo" | "attire"; sub: string; label?: string }[] = [
+  { thumb: "resume", sub: "Printed & signed" },
+  { thumb: "id", sub: "Original + copy", label: "Photo ID" },
+  { thumb: "photo", sub: "Recent, white background" },
+  { thumb: "attire", sub: "Ironed the night before" },
+];
+
+/** Battery level in percent where the browser reports it (Chrome on Android), otherwise null. */
+function useBattery() {
+  const [level, setLevel] = useState<number | null>(null);
+  useEffect(() => {
+    const nav = navigator as Navigator & { getBattery?: () => Promise<{ level: number }> };
+    void nav.getBattery?.().then((b) => setLevel(Math.round(b.level * 100))).catch(() => {});
+  }, []);
+  return level;
+}
 
 const longDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 
@@ -31,7 +53,7 @@ function QrBadge({ value, label }: { value: string; label: string }) {
     return { size: n, path: d };
   }, [value]);
   return (
-    <svg data-testid="pass-qr" role="img" aria-label={label} viewBox={`-2 -2 ${size + 4} ${size + 4}`} shapeRendering="crispEdges" className="size-24 shrink-0 rounded-xl border border-line bg-white">
+    <svg data-testid="pass-qr" role="img" aria-label={label} viewBox={`-2 -2 ${size + 4} ${size + 4}`} shapeRendering="crispEdges" className="size-[4.5rem] shrink-0 rounded-lg bg-white">
       <path d={path} fill="#0f172a" />
     </svg>
   );
@@ -61,6 +83,10 @@ export function GatePassView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated, w?.id, passes]);
 
+  const battery = useBattery();
+  const [resume] = useStored<Resume>(KEYS.resume, EMPTY_RESUME);
+  const firstName = resume.name.trim().split(/\s+/)[0] ?? "";
+  useHeaderNote(battery !== null ? `Battery Saver Active • ${battery}%` : "Battery Saver Active");
   const packed = MORNING_CHECKLIST.filter((i) => ticked.includes(i)).length;
   const percent = Math.round((packed / MORNING_CHECKLIST.length) * 100);
   const ready = packed === MORNING_CHECKLIST.length;
@@ -68,85 +94,68 @@ export function GatePassView() {
   return (
     <>
       <h1 className="sr-only">{t("Offline Gate Pass")}</h1>
-      {/* Full-bleed: out to the screen edges and up to the header. Large bold type keeps white readable on the emerald. */}
-      <p data-testid="offline-banner" role="status" className="-mx-4 -mt-4 mb-4 flex items-center justify-center gap-2 bg-verified px-4 py-3 text-center font-[family-name:var(--font-heading)] text-[19px] font-extrabold text-white">
-        <Icon name="wifiOff" className="size-5 shrink-0" />
-        <span className="text-balance">Saved Offline • Works Without Internet</span>
-      </p>
-
-      <DataNote where="device" className="mb-4">The pass, your checklist and the alarm file are stored in this browser only. Opening this screen uses no internet and no AI.</DataNote>
-
-      <DrivePicker pick={pick} />
+      {!(w && pass) && <DrivePicker pick={pick} />}
 
       {w && pass && (
         <div className="grid gap-4">
-          <section data-testid="pass-card" aria-label="Gate pass" className="card rounded-3xl p-4">
-            <div className="flex items-start gap-3">
-              <Monogram name={pass.company} className="size-12 text-base" />
+          <section data-testid="pass-card" aria-label="Gate pass" className="card rounded-2xl border-dashed border-slate-300 p-4">
+            <div className="flex items-center gap-3">
+              <Monogram name={pass.company} className="size-11 text-sm" />
               <div className="min-w-0 flex-1">
-                <h2 data-testid="pass-role" className="line-clamp-2 break-words text-lg font-extrabold">
-                  {pass.role}
-                </h2>
-                <p className="break-words text-sm text-slate-600">{pass.company}</p>
-              </div>
-            </div>
-
-            <div className="mt-4 flex items-center gap-4 rounded-2xl border border-line bg-mist p-3">
-              <QrBadge value={qrText(pass)} label={`QR code for walk-in ID ${pass.ref}`} />
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Walk-in ID</p>
-                <p data-testid="pass-id" className="num break-all text-2xl font-bold tracking-wide text-ink">
-                  ID: {pass.ref}
+                <h2 className="line-clamp-2 break-words text-base font-bold leading-snug">{pass.company}</h2>
+                <p data-testid="pass-role" className="line-clamp-2 break-words text-[13px] text-slate-600">
+                  {pass.role} Walk-In
                 </p>
-                <p className="mt-1 text-xs text-slate-600">Show this at the security desk.</p>
               </div>
             </div>
 
-            <dl className="mt-4 grid gap-3 text-sm">
-              {(
-                [
-                  ["user", "HR contact", pass.hr],
-                  ["pin", "Floor / landmark", [pass.floor, pass.landmark].filter(Boolean).join(" · ")],
-                  ["clock", "Reporting time", `${longDate(pass.date)} · ${time12(pass.start)} – ${time12(pass.end)}`],
-                ] as const
-              ).map(([icon, label, value]) => (
-                <div key={label} className="flex items-start gap-3">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-tint text-royal">
-                    <Icon name={icon} className="size-[18px]" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <dt className="text-xs font-medium text-slate-600">{label}</dt>
-                    <dd className={`line-clamp-2 break-words font-semibold text-ink ${label === "Reporting time" ? "num" : ""}`}>{value || "Not stated in the listing"}</dd>
-                  </div>
-                </div>
-              ))}
+            <div className="mt-3 flex items-center gap-3 border-y border-dashed border-slate-300 py-3">
+              <p data-testid="pass-id" className="num min-w-0 flex-1 break-all text-[26px] font-extrabold leading-none tracking-tight text-ink">
+                ID: {pass.ref}
+              </p>
+              <QrBadge value={qrText(pass)} label={`QR code for walk-in ID ${pass.ref}`} />
+            </div>
+
+            <dl className="mt-3 grid gap-1 text-[13px] text-slate-700">
+              <div className="flex gap-1.5">
+                <dt className="shrink-0">Ask for:</dt>
+                <dd className="min-w-0 break-words font-medium text-ink">{[pass.hr, pass.floor].filter(Boolean).join(" • ") || "Not stated in the listing"}</dd>
+              </div>
+              <div className="flex gap-1.5">
+                <dt className="shrink-0">Reporting:</dt>
+                <dd className="num min-w-0 break-words font-medium text-ink">
+                  {longDate(pass.date)} · {time12(pass.start)} - {time12(pass.end)}
+                </dd>
+              </div>
+              <div className="break-words text-slate-600">{[pass.venue, pass.landmark].filter(Boolean).join(" · ")}</div>
             </dl>
-            <p className="mt-3 break-words border-t border-line pt-3 text-[13px] text-slate-600">{pass.venue}</p>
+            <p className="mt-2 text-[13px] font-semibold text-ink">Show this at the gate for entry</p>
           </section>
 
-          <section aria-labelledby="morning-heading" className="card rounded-3xl p-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 id="morning-heading" className="text-base font-extrabold">
+          <section aria-labelledby="morning-heading">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h2 id="morning-heading" className="text-base font-bold tracking-tight">
                 Morning Essentials Checklist
               </h2>
-              <span data-testid="packed-count" className="num shrink-0 rounded-full bg-tint px-2.5 py-1 text-xs font-bold text-royal">
+              <span data-testid="packed-count" className="sr-only">
                 {packed}/{MORNING_CHECKLIST.length}
               </span>
             </div>
-            <ul className="mt-3 grid gap-2">
-              {MORNING_CHECKLIST.map((item) => {
+            <ul className="card divide-y divide-line overflow-hidden rounded-2xl">
+              {MORNING_CHECKLIST.map((item, n) => {
                 const on = ticked.includes(item);
+                const meta = ESSENTIALS[n] ?? ESSENTIALS[0];
                 return (
                   <li key={item}>
-                    <button
-                      type="button"
-                      role="checkbox"
-                      aria-checked={on}
-                      onClick={() => setTicked((l) => toggle(l, item))}
-                      className={`flex min-h-12 w-full items-center gap-3 rounded-2xl border px-3.5 text-left text-[15px] font-semibold ${on ? "border-emerald-200 bg-emerald-50 text-verified-ink" : "border-line bg-white text-ink"}`}
-                    >
-                      <span className={`flex size-6 shrink-0 items-center justify-center rounded-full border-2 ${on ? "border-verified bg-verified text-white" : "border-slate-300"}`}>{on && <Icon name="check" className="size-4" />}</span>
-                      {item}
+                    <button type="button" role="checkbox" aria-checked={on} onClick={() => setTicked((l) => toggle(l, item))} className="flex min-h-14 w-full items-center gap-3 px-3.5 py-2 text-left">
+                      <span className={`flex size-6 shrink-0 items-center justify-center rounded-md border-2 ${on ? "border-verified bg-verified text-white" : "border-slate-300 bg-white"}`}>{on && <Icon name="check" className="size-4" />}</span>
+                      <span aria-hidden="true" className="shrink-0 overflow-hidden rounded-lg">
+                        <DocThumb kind={meta.thumb} size={40} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[15px] font-semibold leading-tight text-ink">{meta.label ?? item}</span>
+                        <span className="block text-xs text-slate-600">{meta.sub}</span>
+                      </span>
                     </button>
                   </li>
                 );
@@ -154,20 +163,29 @@ export function GatePassView() {
             </ul>
           </section>
 
-          <section data-testid="ready-card" data-ready={ready} aria-live="polite" className={`rounded-3xl border p-4 ${ready ? "border-emerald-200 bg-emerald-50" : "card"}`}>
-            <div className="flex items-center gap-3">
-              <span className={`flex size-11 shrink-0 items-center justify-center rounded-full ${ready ? "bg-verified text-white" : "bg-tint text-royal"}`}>
-                <Icon name={ready ? "check" : "clock"} className="size-6" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <h2 className={`text-lg font-extrabold ${ready ? "text-verified-ink" : ""}`}>{ready ? "You're 100% Ready!" : `You're ${percent}% ready`}</h2>
-                <p className="text-[13px] text-slate-600">{ready ? "Pass saved and bag packed. Put your phone on silent before you enter." : `Tick the ${MORNING_CHECKLIST.length - packed} left above before you leave.`}</p>
+          <section data-testid="ready-card" data-ready={ready} aria-live="polite" className="flex items-end gap-3 rounded-2xl border border-amber-200 bg-cream/60 p-3 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
+            <EditorialIllustration name="ready-graduate" width={72} />
+            <div className="grid min-w-0 flex-1 gap-2">
+              <div className="rounded-xl bg-white px-3 py-2 shadow-sm">
+                <h2 className="flex items-center gap-1.5 text-[15px] font-bold leading-snug">
+                  {ready ? (firstName ? `You're 100% Ready, ${firstName}!` : "You're 100% Ready!") : `You're ${percent}% ready`}
+                  {ready && (
+                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-verified text-white">
+                      <Icon name="check" className="size-3.5" />
+                    </span>
+                  )}
+                </h2>
+                <p className="text-xs text-slate-600">{ready ? "Pass saved and bag packed. Put your phone on silent before you enter." : `Tick the ${MORNING_CHECKLIST.length - packed} left above before you leave.`}</p>
               </div>
+              <Link href="/route" data-testid="route-map" className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-line bg-white px-3 text-sm font-bold text-ink">
+                View Offline Route Map
+                <Icon name="navigate" className="size-4" />
+              </Link>
             </div>
-            <Link href="/route" data-testid="route-map" className={`${btnAccent} mt-4 w-full`}>
-              View Offline Route Map →
-            </Link>
           </section>
+          <DrivePicker pick={pick} />
+
+          <DataNote where="device">The pass, your checklist and the alarm file are stored in this browser only. Opening this screen uses no internet and no AI.</DataNote>
 
           <div className="grid gap-2">
             <button type="button" onClick={() => setCheat(true)} className="card flex min-h-16 items-center gap-3 rounded-2xl p-3 text-left">

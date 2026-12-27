@@ -93,7 +93,7 @@ fine ("Meeku kuda ilage jarigindha?").
 
 ## Legal exclusions (not negotiable)
 
-- Never the word "Xerox" or any spelling of it, in any script. Say "print", "photocopy" or
+- Never a photocopier brand name used as a word for copying, in any spelling or script. Say "print", "photocopy" or
   "print shop".
 - No other brand names for everyday things either: "bike taxi", "cab", "food app", "Metro",
   "auto". No shop or restaurant names.

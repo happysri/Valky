@@ -11,17 +11,21 @@ import { resumeReady } from "@/lib/referral";
 import { buildResumePdf } from "@/lib/resumepdf";
 import { EMPTY_RESUME } from "@/lib/review";
 import type { Resume } from "@/lib/types";
+import { DocThumb } from "./art";
 import { useDrivePick } from "./DrivePicker";
+import { EditorialIllustration } from "./EditorialIllustration";
 import { Icon, type IconName } from "./icons";
 import { DataNote, btnPrimary } from "./ui";
 
 type SlotKey = "resume" | "id" | "photo";
 /** The three pages of the pack, in print order, named the way they are listed on the card. */
 const SLOTS: { key: SlotKey; name: string; what: string; want: "pdf" | "image"; icon: IconName }[] = [
-  { key: "resume", name: "Resume.pdf", what: "Your resume", want: "pdf", icon: "file" },
-  { key: "id", name: "Aadhaar_ID.jpg", what: "Photo of your Aadhaar or other photo ID", want: "image", icon: "user" },
-  { key: "photo", name: "Passport_Photo.jpg", what: "Passport-size photo", want: "image", icon: "user" },
+  { key: "resume", name: "Resume_ATS.pdf", what: "Resume", want: "pdf", icon: "file" },
+  { key: "id", name: "Photo_ID_Card.jpg", what: "Photo ID", want: "image", icon: "user" },
+  { key: "photo", name: "Passport_Photo.jpg", what: "2x Passport Photo", want: "image", icon: "user" },
 ];
+/** Thumbnail colours, as on the card: resume on blue, ID on yellow, photo on orange. */
+const TONE: Record<SlotKey, string> = { resume: "#3b5bdb", id: "#f6b93b", photo: "#f08a24" };
 type Result = { url: string; file: File; pages: number };
 
 /** Long edge, in pixels, that phone photos are reduced to: sharp on A4, small enough to send. */
@@ -137,42 +141,60 @@ export function PrintPack() {
     }
   };
 
+  const first = (resume.name.trim().split(/\s+/)[0] ?? "").replace(/[^A-Za-z0-9]/g, "");
+  const label = (slot: (typeof SLOTS)[number]) => (slot.key === "resume" && first ? `${first}_${slot.name}` : slot.name);
+
   return (
     <div className="grid gap-4 print:hidden">
-      <section id="print-pack" data-testid="print-pack" aria-labelledby="pack-heading" className="card scroll-mt-4 rounded-3xl p-4">
-        <div className="flex items-start gap-3">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-tint text-royal">
-            <Icon name="printer" className="size-5" />
+      <section data-testid="pack-banner" className="flex items-center gap-2 overflow-hidden rounded-2xl border border-amber-200/70 bg-linear-to-br from-[#fef3c7] to-[#fde3bd] py-3 pl-4 pr-2 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
+        <div className="min-w-0 flex-1">
+          <h2 id="pack-heading" className="max-w-[9.5rem] text-[21px] font-extrabold leading-tight tracking-tight">
+            1-Click Gate Print Pack
+          </h2>
+          <p className="mt-1 text-[13px] text-slate-700">Merged Resume + ID + Photo</p>
+        </div>
+        <EditorialIllustration name="print-pack-hero" width={124} />
+      </section>
+
+      <section id="print-pack" data-testid="print-pack" aria-labelledby="pack-heading" className="card scroll-mt-4 rounded-2xl border-dashed border-slate-300 p-4">
+        <div className="flex items-center gap-3">
+          <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl border ${count > 0 ? "border-emerald-200 bg-emerald-50 text-verified" : "border-line bg-mist text-slate-500"}`}>
+            <Icon name="check" className="size-[18px]" />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 id="pack-heading" className="text-base font-extrabold">
-              1-Click Gate Print Pack
-            </h2>
-            <p className="text-[13px] text-slate-600">Three files become one print-ready PDF.</p>
-            <DataNote where="device" className="mt-1.5">Your resume, ID and photo are merged inside this browser. They are never uploaded, and no AI reads them.</DataNote>
+            <p className="num text-[15px] font-bold leading-tight text-ink" data-testid="pack-count">
+              {`Merged Print-Ready PDF (${result ? result.pages : count} ${(result ? result.pages : count) === 1 ? "Page" : "Pages"})`}
+            </p>
+            <p className="num text-xs text-slate-600">{result ? formatBytes(result.file.size) : "Three files become one print-ready PDF."}</p>
           </div>
         </div>
 
-        <ol aria-label="Files in the pack" className="mt-4 grid gap-2">
+        <ol aria-label="Files in the pack" className="mt-3 grid grid-cols-3 gap-2.5">
           {SLOTS.map((slot, i) => {
             const file = files[slot.key];
             const auto = slot.key === "resume" && !file && ownResume;
             const on = Boolean(file) || auto;
             return (
-              <li key={slot.key} data-testid="pack-slot" data-filled={on} className={`flex items-center gap-3 rounded-2xl border p-3 ${on ? "border-emerald-200 bg-emerald-50" : "border-line bg-white"}`}>
-                <span className={`num flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${on ? "bg-verified text-white" : "bg-tint text-royal"}`}>{on ? <Icon name="check" className="size-4" /> : i + 1}</span>
-                <div className="min-w-0 flex-1">
-                  <p className="break-all text-sm font-bold text-ink">{slot.name}</p>
-                  <p className="break-words text-xs text-slate-600">{file ? `${file.name} · ${formatBytes(file.size)}` : auto ? "From your Valky resume (Classic)" : slot.what}</p>
-                </div>
+              <li key={slot.key} data-testid="pack-slot" data-filled={on} className="relative min-w-0">
+                <button type="button" aria-label={`${slot.what}: ${on ? "change file" : "choose file"}`} onClick={() => inputs.current[slot.key]?.click()} className="block w-full text-left">
+                  <span className={`relative block overflow-hidden rounded-xl [&>svg]:block [&>svg]:h-auto [&>svg]:w-full ${on ? "" : "opacity-90"}`}>
+                    <DocThumb kind={slot.key} tone={TONE[slot.key]} size={200} />
+                    {on && (
+                      <span className="absolute right-1.5 top-1.5 flex size-5 items-center justify-center rounded-full bg-verified text-white ring-2 ring-white">
+                        <Icon name="check" className="size-3" />
+                      </span>
+                    )}
+                  </span>
+                  <span translate="no" className="mt-1.5 block break-all text-[12px] font-semibold leading-tight text-ink">
+                    {i + 1}. {file ? file.name : label(slot)}
+                  </span>
+                  <span className="mt-0.5 block text-[11px] leading-tight text-slate-600">{file ? formatBytes(file.size) : on ? slot.what : `${slot.what} · tap to add`}</span>
+                </button>
                 {file && (
-                  <button type="button" aria-label={`Remove ${slot.name}`} onClick={() => clear(slot.key)} className="flex size-10 shrink-0 items-center justify-center rounded-full text-slate-600 hover:text-red-600">
-                    <Icon name="x" className="size-4" />
+                  <button type="button" aria-label={`Remove ${slot.what}`} onClick={() => clear(slot.key)} className="absolute left-1 top-1 flex size-7 items-center justify-center rounded-full bg-white/95 text-slate-700 shadow">
+                    <Icon name="x" className="size-3.5" />
                   </button>
                 )}
-                <button type="button" onClick={() => inputs.current[slot.key]?.click()} className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-line bg-white px-3.5 text-[13px] font-semibold text-royal">
-                  {on ? "Change" : "Choose"}
-                </button>
                 <input
                   ref={(el) => void (inputs.current[slot.key] = el)}
                   type="file"
@@ -191,17 +213,17 @@ export function PrintPack() {
         </ol>
         {!filled("resume") && <p className="mt-2 text-xs text-slate-600">No resume PDF yet? Fill in the Edit tab and Valky adds it here for you.</p>}
 
-        <button type="button" onClick={build} disabled={busy || count === 0} data-testid="pack-build" className={`${btnPrimary} mt-4 min-h-12 w-full text-[15px]`}>
+        <button type="button" onClick={build} disabled={busy || count === 0} data-testid="pack-build" className={`${btnPrimary} mt-4 w-full`}>
           {busy ? "Merging…" : "Generate Print Pack PDF →"}
         </button>
 
         {error && (
-          <p role="alert" className="mt-3 rounded-2xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <p role="alert" className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
             {error}
           </p>
         )}
         {result && (
-          <div role="status" className="mt-3 rounded-2xl bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
+          <div role="status" className="mt-3 rounded-xl bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
             <p className="num">
               <strong className="font-semibold">Pack ready:</strong> {result.pages} {result.pages === 1 ? "page" : "pages"} · {formatBytes(result.file.size)}. Saved to your downloads as {PACK_FILE_NAME}.
             </p>
@@ -217,6 +239,7 @@ export function PrintPack() {
             </div>
           </div>
         )}
+        <DataNote where="device" className="mt-3">Your resume, ID and photo are merged inside this browser. They are never uploaded, and no AI reads them.</DataNote>
       </section>
 
       <PrintShopCard />
@@ -242,33 +265,40 @@ function PrintShopCard() {
   }, [hydrated, centre]);
 
   return (
-    <section data-testid="print-shop" aria-labelledby="shop-heading" className="card rounded-3xl p-4">
-      <h2 id="shop-heading" className="text-base font-extrabold">
+    <section data-testid="print-shop" aria-labelledby="shop-heading">
+      <h2 id="shop-heading" className="num mb-2 text-base font-bold tracking-tight">
         Nearest ₹{PRINT_MAX_RATE}/Page Print Shop
       </h2>
-      {nearest ? (
-        <a href={mapsPlaceUrl(nearest.place)} target="_blank" rel="noopener noreferrer" className="mt-3 flex items-center gap-3 rounded-2xl border border-line bg-mist p-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-tint text-royal">
-            <Icon name="pin" className="size-5" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 break-words text-sm font-bold text-ink">{nearest.place.name}</span>
-            <span className="block break-words text-xs text-slate-600">
-              <span translate="no">{nearest.place.detail} · {nearest.place.hours}</span>
+      <div className="card rounded-2xl p-4">
+        {nearest ? (
+          <div className="flex items-start gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-line bg-mist text-slate-700">
+              <Icon name="pin" className="size-5" />
             </span>
-          </span>
-          <span className="num shrink-0 text-right">
-            <span className="block rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-sm font-bold text-verified-ink">₹{nearest.place.price}/page</span>
-            <span className="mt-1 block text-xs text-slate-600">≈ {formatKm(nearest.km)}</span>
-          </span>
-        </a>
-      ) : (
-        <p className="mt-2 text-sm text-slate-600">No print shop is listed near you yet.</p>
-      )}
-      <p className="mt-2 text-xs text-slate-600">{nearest && from ? `Distance from ${from}. ` : ""}Check opening hours before you rely on a shop.</p>
-      <Link href="/nearby" className="mt-1 inline-flex min-h-10 items-center text-[13px] font-semibold text-royal">
-        See all print shops and budget food →
-      </Link>
+            <div className="min-w-0 flex-1">
+              <p className="num break-words text-sm font-bold leading-snug text-ink">
+                <span translate="no">{nearest.place.name}</span>
+                {` • ${formatKm(nearest.km)} away • ₹${nearest.place.price}/pg`}
+              </p>
+              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+                <span translate="no" className="num rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-verified-ink">
+                  {nearest.place.hours}
+                </span>
+                <a href={mapsPlaceUrl(nearest.place)} target="_blank" rel="noopener noreferrer" data-testid="shop-navigate" className="inline-flex min-h-9 items-center gap-1.5 text-sm font-bold text-royal">
+                  <Icon name="navigate" className="size-4" />
+                  Navigate
+                </a>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <p className="text-sm text-slate-600">No print shop is listed near you yet.</p>
+        )}
+        <p className="mt-2 text-xs text-slate-600">{nearest && from ? `Distance from ${from}. ` : ""}Check opening hours before you rely on a shop.</p>
+        <Link href="/nearby" className="mt-1 inline-flex min-h-10 items-center text-[13px] font-semibold text-royal">
+          See all print shops and budget food →
+        </Link>
+      </div>
     </section>
   );
 }

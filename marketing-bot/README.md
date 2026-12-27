@@ -73,7 +73,7 @@ It reads tomorrow's top verified walk-ins, Day-1 feedback and whether tomorrow i
 then runs three Gemini steps: Creative Director (angle, hook, concept), Dialogue & Character
 Designer (four acts, cast traits, lines), Packaging Editor (titles, captions, tags). The rules
 that matter are enforced in code after each step, not just asked for in the prompt: no
-"Xerox" in any spelling, no fee-asking drives, no film lines, no brand names, no rupee amount
+photocopier brand names used as a verb, no fee-asking drives, no film lines, no brand names, no rupee amount
 that is not in the data. The Valky screen and the walk-in cards are built from the data, never
 written by the model. If Gemini fails twice, a built-in story is returned instead, so there is
 always a script.

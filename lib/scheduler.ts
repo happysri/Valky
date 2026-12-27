@@ -121,15 +121,15 @@ export function buildDayPlan(drives: Walkin[], origin: Point | null, opts: { ori
     items.push({
       min: leaveMin - READY_MIN,
       kind: "ready",
-      title: "Get ready",
+      title: "Get Ready & Check Print Pack",
       detail: `Formals on. Pack: ${stops[0].documents.slice(0, 3).join(", ")}.`,
       href: "/gatepass",
     });
     items.push({
       min: leaveMin,
       kind: "leave",
-      title: `Leave ${from}`,
-      detail: `${opts.transit} ≈ ₹${metroFare(d)} · ${trip} min to ${stops[0].area}${opts.rain ? " (rain buffer added)" : ""}`,
+      title: `Leave ${from} • ${opts.transit} ₹${metroFare(d)}`,
+      detail: `${trip} min to ${stops[0].area}${opts.rain ? " (rain buffer added)" : ""}`,
       href: "/route",
     });
   } else {
@@ -154,7 +154,7 @@ export function buildDayPlan(drives: Walkin[], origin: Point | null, opts: { ori
       // Lunch goes in the gap between two drives when there is one around midday.
       if (!lunchDone && depart >= 12 * 60 && depart <= 15 * 60 + 30) {
         lunchDone = true;
-        items.push({ min: Math.max(depart - 30, at[i - 1] + EARLY_MIN + 60), kind: "meal", title: `Lunch near ${stops[i - 1].area}`, detail: "Meals under ₹80 within walking distance.", href: "/nearby" });
+        items.push({ min: Math.max(depart - 30, at[i - 1] + EARLY_MIN + 60), kind: "meal", title: `Lunch near ${stops[i - 1].area} • Under ₹80`, detail: "Meals within walking distance.", href: "/nearby" });
       }
       items.push({
         min: depart,
@@ -181,7 +181,7 @@ export function buildDayPlan(drives: Walkin[], origin: Point | null, opts: { ori
   const last = stops[stops.length - 1];
   const done = Math.max(at[at.length - 1], toMin(last.start) - EARLY_MIN) + EARLY_MIN + STAY_MIN;
   if (!lunchDone && done >= 12 * 60 + 30 && done <= 16 * 60) {
-    items.push({ min: done, kind: "meal", title: `Lunch near ${last.area}`, detail: "Meals under ₹80 within walking distance.", href: "/nearby" });
+    items.push({ min: done, kind: "meal", title: `Lunch near ${last.area} • Under ₹80`, detail: "Meals within walking distance.", href: "/nearby" });
   }
   if (origin) {
     const d = roadKm(last, origin);

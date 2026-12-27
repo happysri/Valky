@@ -153,7 +153,7 @@ const str = (description: string) => ({ type: "string", description });
 const oneOf = (values: readonly string[], description?: string) => ({ type: "string", enum: [...values], ...(description ? { description } : {}) });
 
 const HOUSE_RULES = `Hard rules, checked by software after you answer:
-- Never write the word "Xerox" in any spelling or script. Say "print shop", "print" or "photocopy".
+- Never use a photocopier brand name as a word for copying, in any spelling or script. Say "print shop", "print" or "photocopy".
 - No film dialogues, song lyrics, film titles or film-star names, and no politicians or cricketers.
 - No brand names other than Valky. No company logos: companies appear only as text.
 - Never tell viewers to pay a registration, training or processing fee, and never present paying for a job as normal.

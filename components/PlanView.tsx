@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { transitName } from "@/lib/city";
 import { calendarDay, relativeDay, timeWindow } from "@/lib/format";
 import { formatKm } from "@/lib/geo";
@@ -11,7 +11,9 @@ import { clock } from "@/lib/scheduler";
 import type { Walkin } from "@/lib/types";
 import { useT } from "@/lib/i18n";
 import { Monogram, openDrive } from "./CardBits";
+import { headerActions } from "@/lib/signals";
 import { DayTimeline, SuggestedDay, useDayPlan } from "./DayPlan";
+import { EditorialIllustration } from "./EditorialIllustration";
 import { GateBanner } from "./Gate";
 import { Icon } from "./icons";
 import { DaySheet, downloadDayIcs } from "./MultiDay";
@@ -78,7 +80,7 @@ export function PlanView() {
       <div className="grid gap-4">
         <Schedule day={day} />
         {stops[0] && (
-          <Link href={`/gatepass?drive=${stops[0].id}`} data-testid="open-gatepass" className={`${btnPrimary} min-h-12 w-full text-[15px]`}>
+          <Link href={`/gatepass?drive=${stops[0].id}`} data-testid="open-gatepass" className={`${btnPrimary} sticky bottom-[5.75rem] z-10 w-full ring-[10px] ring-mist`}>
             Open Offline Gate Pass →
           </Link>
         )}
@@ -171,7 +173,7 @@ function Schedule({ day }: { day: number | null }) {
   const { plan, extra, addExtra } = useDayPlan();
   if (!plan || plan.day !== day) return null;
   return (
-    <section aria-label={t("Day Scheduler")} className="card rounded-3xl px-4 py-2">
+    <section aria-label={t("Day Scheduler")}>
       <DayTimeline plan={plan} />
       {extra && (
         <div data-testid="plan-extra" className="mb-2 mt-1 flex items-center gap-2 rounded-2xl bg-tint p-3">
@@ -207,55 +209,54 @@ function DayBanner({ day, stops }: { day: number | null; stops: Walkin[] }) {
       if ((err as Error)?.name !== "AbortError") setNote("Could not share from this phone.");
     }
   };
+  const shareRef = useRef(share);
+  shareRef.current = share;
 
-  const iconBtn = "flex size-11 shrink-0 items-center justify-center rounded-full bg-white text-royal";
+  // Calendar and Share sit in the top bar, as on the design.
+  useEffect(() => {
+    const iconBtn = "flex size-10 shrink-0 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100";
+    headerActions.set(
+      <>
+        <button
+          type="button"
+          data-testid="day-ics"
+          aria-label="Add the day to my phone calendar (.ics)"
+          title="Add to phone calendar (.ics)"
+          onClick={() => {
+            downloadDayIcs(stops);
+            setNote("Calendar file downloaded. Open it to set the alarms.");
+          }}
+          className={iconBtn}
+        >
+          <Icon name="calendar" />
+        </button>
+        <button type="button" data-testid="day-share" aria-label="Share my schedule" title="Share" onClick={() => void shareRef.current()} className={iconBtn}>
+          <Icon name="share" />
+        </button>
+      </>,
+    );
+    return () => headerActions.set(null);
+  }, [stops]);
+
   return (
-    <section data-testid="day-banner" aria-label="Day summary" className="mb-4 rounded-3xl bg-royal p-4 text-white">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[13px] font-semibold">My Day • Full Schedule</p>
-          <p className="mt-0.5 font-[family-name:var(--font-heading)] text-xl font-extrabold">
-            <BannerDate offset={day ?? 0} />
-          </p>
-        </div>
-        <div className="flex shrink-0 gap-2">
-          <button
-            type="button"
-            data-testid="day-ics"
-            aria-label="Add the day to my phone calendar (.ics)"
-            title="Add to phone calendar (.ics)"
-            onClick={() => {
-              downloadDayIcs(stops);
-              setNote("Calendar file downloaded. Open it to set the alarms.");
-            }}
-            className={iconBtn}
-          >
-            <Icon name="download" className="size-5" />
-          </button>
-          <button type="button" data-testid="day-share" aria-label="Share my schedule" title="Share" onClick={() => void share()} className={iconBtn}>
-            <Icon name="navigate" className="size-5" />
-          </button>
-        </div>
-      </div>
-      <dl className="mt-3 grid grid-cols-2 gap-2">
-        <div className="rounded-2xl bg-white px-3 py-2 text-ink">
-          <dd data-testid="banner-drives" className="num text-lg font-bold leading-tight">
-            {stops.length} {stops.length === 1 ? "Drive" : "Drives"}
-          </dd>
-          <dt className="text-xs font-medium text-slate-600">Scheduled</dt>
-        </div>
-        <div className="rounded-2xl bg-white px-3 py-2 text-ink">
-          <dd data-testid="banner-travel" className="num text-lg font-bold leading-tight">
-            {travel !== null ? `₹${travel}` : "Set area"}
-          </dd>
-          <dt className="text-xs font-medium text-slate-600">Est. Travel</dt>
-        </div>
-      </dl>
-      {note && (
-        <p role="status" className="mt-2 text-[13px] font-semibold">
-          {note}
+    <section data-testid="day-banner" aria-label="Day summary" className="mb-4 flex items-center overflow-hidden rounded-2xl bg-[#3b5bdb] bg-linear-to-r from-[#3b5bdb] via-[#3b5bdb] to-[#2f9aa0] pl-4 text-white shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
+      <div className="min-w-0 flex-1 py-4">
+        <p className="font-[family-name:var(--font-heading)] text-[21px] font-extrabold leading-tight tracking-tight">
+          <BannerDate offset={day ?? 0} />
         </p>
-      )}
+        <p className="num mt-1 text-[13px] font-medium text-white/90">
+          <span data-testid="banner-drives">
+            {stops.length} {stops.length === 1 ? "Drive" : "Drives"}
+          </span>{" "}
+          • <span data-testid="banner-travel">{travel !== null ? `₹${travel}` : "Set area for"}</span> Est. Travel
+        </p>
+        {note && (
+          <p role="status" className="mt-1.5 text-[13px] font-semibold">
+            {note}
+          </p>
+        )}
+      </div>
+      <EditorialIllustration name="schedule-hero" width={92} className="mr-1 self-end" />
     </section>
   );
 }
@@ -265,8 +266,7 @@ function BannerDate({ offset }: { offset: number }) {
   const hydrated = useHydrated();
   return (
     <>
-      {relativeDay(offset)}
-      {hydrated && ` · ${calendarDay(offset)}`}
+      {hydrated ? new Date(Date.now() + offset * 86_400_000).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }) : relativeDay(offset)}
     </>
   );
 }

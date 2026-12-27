@@ -19,7 +19,7 @@ import { EMPTY_RESUME, basicReview, isResumeEmpty, matchPercent } from "@/lib/re
 import { cooldownFor, reportCount } from "@/lib/survival";
 import { useWalkins } from "@/lib/walkins";
 import type { AttendedHistory, CheckIn, CrowdStatus, Place, Resume, Walkin } from "@/lib/types";
-import { CROWD, Monogram, VerifiedStamp, VerifyBadge, shareCard } from "./CardBits";
+import { AdvantageBanner, CROWD, Monogram, VerifiedStamp, VerifyBadge, shareCard } from "./CardBits";
 import { FeedbackModal, GroundInsights } from "./Feedback";
 import { GateBanner, GateReportButton } from "./Gate";
 import { GateView, OffDayBadge } from "./GateCard";
@@ -246,6 +246,9 @@ function DetailsTab({ walkin: w, saved, onReminders }: { walkin: Walkin; saved: 
         <OffDayBadge walkin={w} />
       </div>
       <VerifiedStamp walkin={w} className="mt-2" />
+      <div className="mt-2">
+        <AdvantageBanner walkin={w} />
+      </div>
       {w.community && <p className="mt-2 text-xs text-slate-600">Pasted from an outside post, not verified by Valky. Check the post for the exact address.</p>}
 
       <dl className="mt-4 grid gap-2.5 text-sm">
@@ -346,7 +349,7 @@ function TravelTab({ walkin: w }: { walkin: Walkin }) {
               {(
                 [
                   [transitName(), metroFare(km), "Cheapest"],
-                  ["Rapido Bike", bikeFare(km), `₹${BIKE_RATE}/km`],
+                  ["Bike Taxi", bikeFare(km), `₹${BIKE_RATE}/km`],
                   ["Auto", autoFare(km), `₹${AUTO_RATE}/km`],
                 ] as const
               ).map(([label, fare, basis], i) => (

@@ -232,8 +232,8 @@ export function repeatedHook(hook: string, history: HistoryEntry[]): string | nu
  * three rows are the hard rule from the brand voice: that word never appears, in any script.
  */
 const SWAPS: [RegExp, string][] = [
-  [/\b(?:xerox|zerox|jerox|xeroxx)\s+(?:shop|shops|center|centre|store|kottu)\b/gi, "print shop"],
-  [/\b(?:xerox|zerox|jerox|xeroxx)(?:es|ed|ing)?\b/gi, "photocopy"],
+  [/\b[xzj]eroxx?\s+(?:shop|shops|center|centre|store|kottu)\b/gi, "print shop"],
+  [/\b[xzj]eroxx?(?:es|ed|ing)?\b/gi, "photocopy"],
   [/జిరాక్స్|జెరాక్స్|జీరాక్స్|జిరాక్సు|జెరాక్సు/g, "ప్రింట్"],
   [/\brapido\b/gi, "bike taxi"],
   [/\b(?:uber|ola)\b/gi, "cab"],
@@ -282,7 +282,7 @@ const FILM = [
   /తగ్గేదే\s*లే|పుష్ప|బాహుబలి|కట్టప్ప|జై\s+బాలయ్య/,
 ];
 
-const STILL_BANNED = /xerox|zerox|jerox|జిరాక్స్|జెరాక్స్/i;
+const STILL_BANNED = /[xzj]erox|జిరాక్స్|జెరాక్స్/i;
 
 /* ---------- Money: only amounts that are facts ---------- */
 
@@ -317,7 +317,7 @@ export type GuardContext = { amounts: Set<number> };
 
 /** Why a piece of script text cannot be used, or null when it is fine. */
 export function whyRejected(text: string, ctx: GuardContext): string | null {
-  if (STILL_BANNED.test(text)) return 'it uses the banned word "Xerox"';
+  if (STILL_BANNED.test(text)) return "it uses a photocopier brand name as a word for copying";
   const film = FILM.find((f) => f.test(text));
   if (film) return "it quotes or names a film, a film line or a film star";
   const stray = amountsIn(text).find((n) => !ctx.amounts.has(n));

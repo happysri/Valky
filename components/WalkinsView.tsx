@@ -17,7 +17,7 @@ import { STREAMS, inStream, streamOf } from "@/lib/streams";
 import { FLAG_THRESHOLD, cooldownFor, reportCount } from "@/lib/survival";
 import { useCity, useWalkins } from "@/lib/walkins";
 import type { AttendedHistory, Resume, RoleType, Walkin } from "@/lib/types";
-import { Monogram, openDrive, VerifiedStamp } from "./CardBits";
+import { AdvantagePills, Monogram, openDrive } from "./CardBits";
 import { Modal } from "./Auth";
 import { useGate } from "./Gate";
 import { Icon } from "./icons";
@@ -196,14 +196,14 @@ export function WalkinsView() {
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.16, delay: Math.min(i, 8) * 0.02 }}
-                className="card relative min-w-0 rounded-3xl p-3.5"
+                className="card relative min-w-0 rounded-2xl p-3.5"
               >
                 <div className="flex items-start gap-3">
                   <Monogram name={w.company} className="size-11 text-sm" />
                   <div className="min-w-0 flex-1">
                     <h2 className="truncate text-[15px] font-bold leading-snug text-ink">
                       {/* The whole card opens the detail sheet; the button on the right sits above this layer. */}
-                      <button type="button" onClick={() => openDrive(w.id)} className="max-w-full truncate text-left after:absolute after:inset-0 after:rounded-3xl">
+                      <button type="button" onClick={() => openDrive(w.id)} className="max-w-full truncate text-left after:absolute after:inset-0 after:rounded-2xl">
                         {w.role}
                       </button>
                     </h2>
@@ -235,28 +235,12 @@ export function WalkinsView() {
                     )}
                   </span>
                 </p>
-                <div className="mt-2 flex items-center gap-1.5">
-                  {w.verified ? (
-                    <Tag className="bg-emerald-50 text-verified-ink">
-                      <Icon name="shield" className="size-3.5 shrink-0" />
-                      {t(w.source === "direct" ? "Direct" : "Verified")}
-                    </Tag>
-                  ) : (
-                    <Tag className="bg-amber-50 text-amber-800">
-                      <Icon name="alert" className="size-3.5 shrink-0" />
-                      {t("Unverified")}
-                    </Tag>
-                  )}
-                  <Tag className={`num ml-auto ${homePoint ? "border border-emerald-200 bg-emerald-50 text-verified-ink" : "bg-tint text-royal"}`}>
-                    <span data-testid="fare">{homePoint ? `${transitName()} ₹${metroFare(roadKm(homePoint, w))}` : t("Set area for fare")}</span>
-                    {match !== null && (
-                      <span className={`border-l border-emerald-200 pl-1.5 ${match >= 75 ? "text-verified-ink" : "text-slate-600"}`}>
-                        {match}% match<span className="sr-only"> with your resume</span>
-                      </span>
-                    )}
-                  </Tag>
-                </div>
-                <VerifiedStamp walkin={w} className="mt-2" />
+                <AdvantagePills walkin={w} origin={homePoint} className="mt-2" />
+                {match !== null && (
+                  <p className={`num mt-1.5 text-xs font-semibold ${match >= 75 ? "text-verified-ink" : "text-slate-600"}`}>
+                    {match}% match<span className="sr-only"> with your resume</span>
+                  </p>
+                )}
                 {warn && (
                   <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-amber-800">
                     <Icon name="alert" className="size-3.5 shrink-0" />

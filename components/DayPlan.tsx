@@ -9,14 +9,18 @@ import type { Point } from "@/lib/geo";
 import { EMPTY_IDS, KEYS, useHydrated, useStored } from "@/lib/hooks";
 import { arrivalByKey } from "@/lib/hubs";
 import { useT } from "@/lib/i18n";
+import { EMPTY_RESUME } from "@/lib/review";
+import type { Resume } from "@/lib/types";
 import { NO_PREFS, type ReminderPrefs } from "@/lib/reminders";
 import { buildDayPlan, clock, suggestDrives, suggestExtra, type DayPlan, type PlanItem, type PlanKind, type Suggestion } from "@/lib/scheduler";
 import { streamOf } from "@/lib/streams";
 import type { AttendedHistory } from "@/lib/types";
 import { useWalkins } from "@/lib/walkins";
+import { Badge, badgeColor } from "./art";
 import { openDrive } from "./CardBits";
 import { Icon, type IconName } from "./icons";
-import { CreditsPill, ReadinessSteps } from "./DayProgressTracker";
+import { useReadiness } from "./DayProgressTracker";
+import { EditorialIllustration } from "./EditorialIllustration";
 import { askNotifyPermission } from "./Notify";
 import { DayLabel, btnAccent, btnPrimary } from "./ui";
 
@@ -101,22 +105,45 @@ export function useDayPlan() {
   }, [hydrated, city, all, saved, origin, originLabel, streamKey, history, myReports, rain, prefs, setPrefs, setSaved]);
 }
 
-function Row({ item, compact = false }: { item: PlanItem; compact?: boolean }) {
+function Row({ item, compact = false, last = false, feeFree = false }: { item: PlanItem; compact?: boolean; last?: boolean; feeFree?: boolean }) {
   const k = KIND[item.kind];
-  const body = (
+  const report = item.kind === "report";
+  const body = compact ? (
     <>
-      <span className={`num w-[4.1rem] shrink-0 pt-0.5 text-[12px] font-bold text-ink ${compact ? "text-right" : "text-left"}`}>{clock(item.min)}</span>
-      <span className={`relative z-10 flex shrink-0 items-center justify-center rounded-full ${compact ? "size-6" : "size-8"} ${k.tone}`}>
+      <span className="num w-[4.1rem] shrink-0 pt-0.5 text-right text-[12px] font-bold text-ink">{clock(item.min)}</span>
+      <span className={`relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full ${k.tone}`}>
         <Icon name={k.icon} className="size-3.5" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className={`line-clamp-2 break-words font-bold leading-tight ${compact ? "text-[13px]" : "text-sm"}`}>{item.title}</span>
-        <span className={`block text-xs leading-snug text-slate-600 ${compact ? "line-clamp-2 break-words" : ""}`}>{item.detail}</span>
-        {!compact && item.warn && <span className="mt-1 block rounded-lg bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">{item.warn}</span>}
+        <span className="line-clamp-2 break-words text-[13px] font-bold leading-tight">{item.title}</span>
+        <span className="line-clamp-2 block break-words text-xs leading-snug text-slate-600">{item.detail}</span>
+      </span>
+    </>
+  ) : (
+    <>
+      <span className="relative flex w-11 shrink-0 flex-col items-center self-stretch">
+        <span className="relative z-10 shrink-0 rounded-full">
+          <Badge kind={item.kind} size={44} />
+        </span>
+        {!last && <span aria-hidden="true" className="mt-0.5 w-0.5 flex-1 rounded-full opacity-40" style={{ background: badgeColor(item.kind) }} />}
+      </span>
+      <span className={`mb-3 min-w-0 flex-1 ${report ? "card rounded-2xl px-3.5 py-3" : "pt-0.5"}`}>
+        <span className="num block text-[13px] font-bold" style={{ color: TIME_INK[item.kind] }}>
+          {clock(item.min)}
+        </span>
+        <span className="line-clamp-2 block break-words text-[15px] font-bold leading-snug text-ink">{item.title}</span>
+        <span className="block text-[13px] leading-snug text-slate-600">{item.detail}</span>
+        {report && feeFree && (
+          <span data-testid="fee-free-pill" className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-verified-ink">
+            <Icon name="check" className="size-3.5" />
+            Fee Free • Verified
+          </span>
+        )}
+        {item.warn && <span className="mt-1.5 block rounded-lg bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">{item.warn}</span>}
       </span>
     </>
   );
-  const cls = `flex w-full items-start gap-2.5 text-left ${compact ? "py-1" : "py-2.5"}`;
+  const cls = `flex w-full items-start text-left ${compact ? "gap-2.5 py-1" : "gap-3"}`;
   if (item.walkinId) {
     const id = item.walkinId;
     return (
@@ -132,14 +159,18 @@ function Row({ item, compact = false }: { item: PlanItem; compact?: boolean }) {
   );
 }
 
-/** The full schedule, one row per step, on a single spine. */
+/** Time labels take the badge's colour, darkened where the badge colour is too light to read. */
+const TIME_INK: Record<PlanKind, string> = { ready: "#b45309", leave: "#0f766e", travel: "#0f766e", report: "#3b5bdb", meal: "#c2410c", home: "#6d5bd0" };
+
+/** The full schedule: one badge per step on a connected line, report stops as cards. */
 export function DayTimeline({ plan }: { plan: DayPlan }) {
+  const all = useWalkins("all");
+  const verified = useMemo(() => new Set(all.filter((w) => w.verified).map((w) => w.id)), [all]);
   return (
-    <ol data-testid="schedule" aria-label="Day schedule" className="relative">
-      <span aria-hidden="true" className="absolute bottom-5 left-[5.55rem] top-5 w-0.5 rounded-full bg-line" />
+    <ol data-testid="schedule" aria-label="Day schedule">
       {plan.items.map((item, i) => (
         <motion.li key={`${item.kind}-${item.min}-${i}`} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.03, duration: 0.18 }}>
-          <Row item={item} />
+          <Row item={item} last={i === plan.items.length - 1} feeFree={Boolean(item.walkinId && verified.has(item.walkinId))} />
         </motion.li>
       ))}
     </ol>
@@ -152,62 +183,55 @@ export function DayTimeline({ plan }: { plan: DayPlan }) {
  */
 export function HomeHero() {
   const t = useT();
-  const { hydrated, mode, plan, picks, accept } = useDayPlan();
+  const { hydrated, mode, plan } = useDayPlan();
+  const { steps } = useReadiness();
+  const [resume] = useStored<Resume>(KEYS.resume, EMPTY_RESUME);
   const has = hydrated && plan !== null;
-
-  // Home shows the steps that carry a decision: when to leave and where to report.
-  const key = plan ? plan.items.filter((i) => i.kind === "leave" || i.kind === "report" || i.kind === "travel").slice(0, 3) : [];
-  const rows = key.length >= 2 ? key : (plan?.items.slice(0, 3) ?? []);
+  const first = resume.name.trim().split(/\s+/)[0] ?? "";
+  const hour = hydrated ? new Date().getHours() : 9;
+  const greet = hour < 12 ? "Good Morning" : hour < 17 ? "Good Afternoon" : "Good Evening";
+  const n = plan?.drives.length ?? 0;
+  // "Verified" is only said when every drive in the plan is; a suggested plan says so.
+  const kind = !plan ? "" : mode === "suggested" ? "Suggested " : plan.drives.every((w) => w.verified) ? "Verified " : "";
+  const summary = plan ? `${n} ${kind}${n === 1 ? "Drive" : "Drives"}${plan.travel !== null ? ` • ₹${plan.travel} Est. ${plan.day === 0 ? "Today" : "Travel"}` : ""}` : "Pick a walk-in and Valky plans your day";
+  const lastDone = steps.findLastIndex((s) => s.done);
 
   return (
-    <section data-testid="day-plan" data-mode={has ? mode : "none"} aria-label={t("Day Scheduler")} className="card rounded-3xl p-4">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h1 className="text-xl font-extrabold tracking-tight">{t(!has ? "Plan my day" : mode === "suggested" ? "Your day, planned" : "Your day plan")}</h1>
-          <p className="text-[13px] text-slate-600">{has ? <DayLabel offset={plan.day} /> : t("Pick a walk-in and Valky builds the schedule.")}</p>
-        </div>
-        <CreditsPill />
-      </div>
+    <section data-testid="day-plan" data-mode={has ? mode : "none"} aria-label={t("Day Scheduler")} className="relative overflow-hidden rounded-2xl bg-[#3b5bdb] bg-linear-to-br from-[#3b5bdb] to-[#5f5fe0] text-white shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
+      <span aria-hidden="true" className="absolute -bottom-10 -right-6 size-44 rounded-full bg-white/10" />
+      <EditorialIllustration name="schedule-hero" width={118} className="absolute bottom-0 right-2" />
+      <div className="relative max-w-[66%] py-4 pl-4">
+        <h1 className="text-[21px] font-extrabold leading-tight tracking-tight" suppressHydrationWarning>
+          {first ? `${greet}, ${first}` : greet}
+        </h1>
+        <p data-testid="spend" className="num mt-1 text-[13px] font-medium text-white/90">
+          {has ? summary : t("Pick a walk-in and Valky plans your day")}
+        </p>
 
-      <div className="mt-4 border-t border-line pt-4">
-        <ReadinessSteps />
-      </div>
-
-      {has && (
-        <div className="mt-4 rounded-2xl border border-line bg-mist px-2 py-1.5">
-          {rows.map((item, i) => (
-            <Row key={`${item.kind}-${i}`} item={item} compact />
+        <ol data-testid="readiness" aria-label="Today's Readiness" className="relative mt-4 grid grid-cols-4">
+          <span aria-hidden="true" className="absolute left-[12.5%] right-[12.5%] top-[5px] h-0.5 rounded-full bg-white/30" />
+          <span aria-hidden="true" className="absolute left-[12.5%] top-[5px] h-0.5 rounded-full bg-white" style={{ width: `${(Math.max(lastDone, 0) / 3) * 75}%` }} />
+          {steps.map((s, i) => (
+            <li key={s.label} data-done={s.done} className="relative">
+              <Link href={s.href} className="flex flex-col items-center gap-1.5 text-center">
+                <span className={`size-3 rounded-full ${s.done ? "bg-white" : "bg-[#9fb0ee]"}`} />
+                <span className="flex items-center text-[11px] font-medium leading-tight text-white/90">
+                  {t(s.label === "Gate Pass" ? "Pass" : s.label)}
+                  {i < 3 && (
+                    <span aria-hidden="true" className="absolute right-0 translate-x-1/2 text-[9px] text-white/70">
+                      →
+                    </span>
+                  )}
+                </span>
+              </Link>
+            </li>
           ))}
-        </div>
-      )}
+        </ol>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        {has && (
-          <p data-testid="spend" className="num min-w-0 flex-1 basis-full text-[13px] font-medium text-slate-600 min-[400px]:basis-0">
-            <span>
-              {plan.drives.length} {plan.drives.length === 1 ? "drive" : "drives"}
-            </span>
-            {plan.spend !== null ? (
-              <>
-                {" · "}
-                <strong className="font-bold text-ink">≈ ₹{plan.spend}</strong> {t("for the day")}
-              </>
-            ) : (
-              ` · ${t("set your area for fares")}`
-            )}
-          </p>
-        )}
-        {has && mode === "suggested" && (
-          <button type="button" onClick={accept} data-testid="plan-accept" className={`${btnPrimary} min-h-10 px-4 text-[13px]`}>
-            <Icon name="check" className="size-4" />
-            {t("Use this plan")}
-          </button>
-        )}
-        <Link href={has ? "/plan" : "/walkins"} data-testid="hero-cta" className={`${btnAccent} min-h-10 px-4 text-[13px] ${has ? "" : "w-full"}`}>
-          {t(has ? "Full schedule" : "Browse walk-ins")} →
+        <Link href={has ? "/plan" : "/walkins"} data-testid="hero-cta" className="mt-4 inline-flex min-h-10 items-center justify-center rounded-full bg-linear-to-r from-[#f97316] to-[#ea580c] px-4 text-[13.5px] font-bold text-white shadow-sm">
+          {has ? "Full Schedule →" : "Browse Walk-ins →"}
         </Link>
       </div>
-      {has && mode === "suggested" && <span className="sr-only">Suggested: {picks.map((p) => p.walkin.company).join(", ")}</span>}
     </section>
   );
 }
@@ -218,7 +242,7 @@ export function SuggestedDay() {
   const { mode, plan, picks, accept, originLabel } = useDayPlan();
   if (mode !== "suggested" || !plan) return null;
   return (
-    <section data-testid="suggested-day" aria-label="Suggested day" className="card mb-4 rounded-3xl p-4">
+    <section data-testid="suggested-day" aria-label="Suggested day" className="card mb-4 rounded-2xl p-4">
       <div className="flex items-center gap-2">
         <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-royal text-white">
           <Icon name="sparkle" className="size-4" />

@@ -134,6 +134,8 @@ export const KEYS = {
   ref: "valky.ref",
   template: "valky.template",
   lang: "valky.lang",
+  /** The "Why Valky?" card on Home has been dismissed. */
+  why: "valky.why",
 } as const;
 
 export const EMPTY_IDS: string[] = [];

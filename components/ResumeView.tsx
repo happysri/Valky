@@ -14,6 +14,7 @@ import { useAuth } from "./Auth";
 import { Icon } from "./icons";
 import { PrintPack } from "./PrintPack";
 import { FullPage, Lock, ResumePaper, ThemeGallery, type ThemeAccess } from "./ResumeThemes";
+import { headerActions, helpSheet, useHeaderNote } from "@/lib/signals";
 import { DataNote, PageHeader, Tabs, btnGhost, btnPrimary, inputCls } from "./ui";
 
 type Tab = "edit" | "ai" | "preview" | "bundle";
@@ -51,8 +52,28 @@ export function ResumeView() {
       setTargetId(drive);
       setTab("ai");
     }
-    if (window.location.hash === "#print-pack") setTab("bundle");
+    if (window.location.hash === "#print-pack" || new URLSearchParams(window.location.search).get("tab") === "pack") setTab("bundle");
   }, []);
+  useEffect(() => {
+    const iconBtn = "flex size-10 shrink-0 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100";
+    const share = () => {
+      const data = { title: "Valky Resume Studio", text: "Build a print-ready resume pack for walk-in interviews on Valky.", url: location.origin + "/resume-studio" };
+      if (navigator.share) void navigator.share(data).catch(() => {});
+      else void navigator.clipboard?.writeText(data.url).catch(() => {});
+    };
+    headerActions.set(
+      <>
+        <button type="button" data-testid="resume-share" aria-label="Share" title="Share" onClick={share} className={iconBtn}>
+          <Icon name="share" />
+        </button>
+        <button type="button" data-testid="resume-more" aria-label="More: how Valky works" title="How it works" onClick={() => helpSheet.set("guide")} className={iconBtn}>
+          <Icon name="more" />
+        </button>
+      </>,
+    );
+    return () => headerActions.set(null);
+  }, []);
+  useHeaderNote(tab === "bundle" ? "Print-ready bundle" : tab === "ai" ? "Fix it for the role" : tab === "preview" ? "ATS-friendly layouts" : "Upload or build your resume");
 
   // The Classic template always prints free. A premium template costs one credit, or nothing with the Placement Pass.
   const [made, setMade] = useState<string | null>(null);
@@ -138,7 +159,7 @@ export function ResumeView() {
 
   return (
     <>
-      <PageHeader title={t("Resume Studio")} subtitle="Upload or build it, fix it for the role, print it." />
+      <h1 className="sr-only">{t("Resume Studio")}</h1>
       <Tabs
         label="Resume sections"
         value={tab}

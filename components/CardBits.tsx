@@ -2,7 +2,11 @@
 
 import type { ReactNode } from "react";
 import { calendarDay, relativeDay, time12, timeWindow } from "@/lib/format";
-import { mapsPlaceUrl } from "@/lib/geo";
+import { areaPoint } from "@/lib/areas";
+import { transitName } from "@/lib/city";
+import { autoFare, mapsPlaceUrl, metroFare, roadKm, travelMinutes, type Point } from "@/lib/geo";
+import { KEYS, useHydrated, useStored } from "@/lib/hooks";
+import { EARLY_MIN } from "@/lib/scheduler";
 import { dayCount, firstOffset, isMultiDay, lastOffset } from "@/lib/multiday";
 import type { CrowdStatus, Walkin } from "@/lib/types";
 import { Icon } from "./icons";
@@ -78,6 +82,70 @@ export function VerifiedStamp({ walkin: w, className = "" }: { walkin: Pick<Walk
         </Pill>
       )}
     </span>
+  );
+}
+
+/** What the trip costs by Metro or bus, what that saves against an auto, and when to leave. Null with no start point. */
+export function advantage(w: Pick<Walkin, "lat" | "lng" | "start">, origin: Point | null) {
+  if (!origin) return null;
+  const km = roadKm(origin, w);
+  const transit = metroFare(km);
+  const [h, m] = w.start.split(":").map(Number);
+  const leave = Math.max(0, h * 60 + m - EARLY_MIN - travelMinutes(km));
+  return { transit, save: Math.max(0, autoFare(km) - transit), leaveBy: `${String(Math.floor(leave / 60)).padStart(2, "0")}:${String(leave % 60).padStart(2, "0")}` };
+}
+
+/**
+ * The three things a job board does not show, on every drive card: whether it is verified
+ * and free to attend, the cheap fare and what it saves, and when to leave and the last entry.
+ * "Verified Today" is only claimed when the confirmation really was today.
+ */
+export function AdvantagePills({ walkin: w, origin, className = "" }: { walkin: Walkin; origin: Point | null; className?: string }) {
+  const adv = advantage(w, origin);
+  const at = w.verifiedAt ? new Date(w.verifiedAt) : null;
+  const today = at !== null && at.toDateString() === new Date().toDateString();
+  const cutoff = time12(w.gateCutoff ?? w.end);
+  const pill = "num inline-flex min-h-6 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold";
+  return (
+    <span data-testid="advantage-pills" className={`flex flex-wrap gap-1.5 ${className}`} suppressHydrationWarning>
+      {w.verified ? (
+        <span data-testid="pill-verified" className={`${pill} border border-emerald-200 bg-emerald-50 text-verified-ink`}>
+          <Icon name="shield" className="size-3.5 shrink-0" />
+          <span data-testid="verified-today">{today ? "Verified Today" : w.source === "direct" ? "Direct Company" : "Verified"}</span> • ₹0 Fee
+        </span>
+      ) : (
+        <span data-testid="pill-verified" className={`${pill} bg-amber-50 text-amber-800`}>
+          <Icon name="alert" className="size-3.5 shrink-0" />
+          Unverified • Never pay a fee
+        </span>
+      )}
+      <span data-testid="pill-transit" className={`${pill} bg-tint text-royal`}>
+        <Icon name="route" className="size-3.5 shrink-0" />
+        <span data-testid="fare">{adv ? `${transitName()} ₹${adv.transit}` : "Set area for fare"}</span>
+        {adv && adv.save > 0 && <span data-testid="fare-save">{`• Save ₹${adv.save}`}</span>}
+      </span>
+      <span data-testid="pill-timing" className={`${pill} bg-amber-50 text-amber-800`}>
+        <Icon name="clock" className="size-3.5 shrink-0" />
+        {adv && <span data-testid="leave-by">{`Leave by ${time12(adv.leaveBy)} •`}</span>}
+        <span data-testid="gate-cutoff">{`Cutoff ${cutoff}`}</span>
+      </span>
+    </span>
+  );
+}
+
+/** One line at the top of a drive's details: what planning it with Valky saves. */
+export function AdvantageBanner({ walkin: w }: { walkin: Walkin }) {
+  const hydrated = useHydrated();
+  const [home] = useStored<string>(KEYS.home, "");
+  const adv = hydrated ? advantage(w, areaPoint(home)) : null;
+  return (
+    <p data-testid="advantage-banner" className="num flex items-start gap-2 rounded-xl border border-royal/20 bg-tint px-3 py-2 text-[13px] leading-snug text-ink">
+      <Icon name="sparkle" className="mt-0.5 size-4 shrink-0 text-royal" />
+      <span>
+        <strong className="font-bold text-royal">Valky Advantage:</strong>{" "}
+        {adv ? (adv.save > 0 ? `Estimated ₹${adv.save} saved vs. an auto. Leave by ${time12(adv.leaveBy)} to reach before the gate closes.` : `Leave by ${time12(adv.leaveBy)} to reach before the gate closes.`) : "Set your area in Profile to see what you save and when to leave."}
+      </span>
+    </p>
   );
 }
 

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { KEYS, useStored } from "@/lib/hooks";
 import { useT } from "@/lib/i18n";
+import { helpSheet } from "@/lib/signals";
 import { STREAMS } from "@/lib/streams";
 import { OfferChecklist } from "./Ground";
 import { ProfileHero } from "./ProfileHero";
@@ -56,6 +57,14 @@ export function ProfileView() {
             </label>
             <div className="flex flex-wrap gap-2">
               <InstallButton />
+              <button type="button" data-testid="why-open" onClick={() => helpSheet.set("why")} className={btnGhost}>
+                <Icon name="sparkle" className="size-4" />
+                Why Valky?
+              </button>
+              <button type="button" onClick={() => helpSheet.set("guide")} className={btnGhost}>
+                <Icon name="help" className="size-4" />
+                How it works
+              </button>
               <Link href="/refer" className={btnGhost}>
                 <Icon name="gift" className="size-4" />
                 Refer &amp; Earn

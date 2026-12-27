@@ -8,11 +8,13 @@ import { useContext, useEffect, useRef, type ReactNode } from "react";
 import { CITIES, setActiveCity, type CityKey } from "@/lib/city";
 import { EMPTY_IDS, KEYS, useOnline, useStored } from "@/lib/hooks";
 import { useLang, useT } from "@/lib/i18n";
+import { headerActions, headerNote } from "@/lib/signals";
 import { FeedSync, useCity } from "@/lib/walkins";
 import { AutoTranslate } from "./AutoTranslate";
 import { AuthProvider } from "./Auth";
 import { DriveDrawer } from "./Drawer";
 import { GateProvider } from "./Gate";
+import { GuideButton, HelpSheets } from "./Guide";
 import { SaverToggle, useSaver } from "./Ground";
 import { Icon, Logo, type IconName } from "./icons";
 import { Reminders } from "./MultiDay";
@@ -24,26 +26,29 @@ import { SaverView } from "./Saver";
 /** The four top-level screens. Only these carry the bottom bar. */
 const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: "/", label: "Home", icon: "home" },
-  { href: "/walkins", label: "Walk-ins", icon: "briefcase" },
-  { href: "/plan", label: "My Day", icon: "route" },
+  { href: "/walkins", label: "Walk-ins", icon: "people" },
+  { href: "/plan", label: "My Day", icon: "calendar" },
   { href: "/profile", label: "Profile", icon: "user" },
 ];
 export const isTopLevel = (pathname: string) => NAV.some((n) => n.href === pathname);
 
-/** Pushed screens: the name in the Back header, and where Back goes when the screen was opened directly. */
-const SCREENS: [prefix: string, title: string, parent: string][] = [
-  ["/route", "Route & Fares", "/"],
-  ["/nearby", "Print & Food", "/"],
-  ["/resume", "Resume Studio", "/"],
-  ["/prep", "Pocket Coach", "/"],
-  ["/gatepass", "Offline Gate Pass", "/"],
-  ["/analyze", "Paste Drive", "/"],
-  ["/refer", "Refer & Earn", "/profile"],
-  ["/interview", "Mock Interview", "/prep"],
-  ["/post", "Post a Walk-in", "/profile"],
-  ["/updates", "Notifications", "/"],
-  ["/admin/queue", "Review Queue", "/profile"],
-  ["/admin", "Admin Ingest", "/profile"],
+/**
+ * Pushed screens: the name and the line under it in the Back header, where Back goes when the
+ * screen was opened directly, and which tab stays lit in the bottom bar.
+ */
+const SCREENS: [prefix: string, title: string, parent: string, note: string, tab: string][] = [
+  ["/route", "Route & Fares", "/", "Cheapest way to your drives", "/walkins"],
+  ["/nearby", "Print & Food", "/", "₹2/page prints, meals under ₹80", "/"],
+  ["/resume", "Resume Studio", "/", "Print-ready bundle", "/"],
+  ["/prep", "Pocket Coach", "/", "Practice before you go", "/"],
+  ["/gatepass", "Offline Gate Pass", "/", "Battery Saver Active", "/plan"],
+  ["/analyze", "Paste Drive", "/", "Convert any forward into a route & plan", "/"],
+  ["/refer", "Refer & Earn", "/profile", "Get Free Resume Prints & Passes", "/"],
+  ["/interview", "Mock Interview", "/prep", "Practice out loud", "/"],
+  ["/post", "Post a Walk-in", "/profile", "For recruiters and HR", "/profile"],
+  ["/updates", "Notifications", "/", "Reminders and gate alerts", "/"],
+  ["/admin/queue", "Review Queue", "/profile", "Approve or reject drives", "/profile"],
+  ["/admin", "Admin Ingest", "/profile", "Add drives", "/profile"],
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -54,6 +59,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <AutoTranslate />
         <Shell>{children}</Shell>
         <Onboarding />
+        <HelpSheets />
       </GateProvider>
     </AuthProvider>
   );
@@ -81,6 +87,8 @@ function Shell({ children }: { children: ReactNode }) {
   const [city, setCity] = useCity();
   setActiveCity(city);
   useReferralCapture();
+  const note = headerNote.use();
+  const actions = headerActions.use();
 
   // How many screens deep this visit is. Back only walks the history it made itself.
   const depth = useRef(-1);
@@ -100,26 +108,39 @@ function Shell({ children }: { children: ReactNode }) {
       // Stepping back also takes one step off the depth, plus the one the effect above will add.
       depth.current -= 2;
       router.back();
-    } else router.replace(screen?.[2] ?? "/");
+    } else if (top) router.push("/");
+    else router.replace(screen?.[2] ?? "/");
   };
 
   return (
     <MotionConfig reducedMotion="user">
-      <div id="app-shell" className="mx-auto flex min-h-dvh w-full max-w-md flex-col print:max-w-none">
+      <div id="app-shell" className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col print:max-w-none">
         <header className="sticky top-0 z-40 border-b border-line bg-white pt-[env(safe-area-inset-top)] print:hidden">
-          {top ? (
-            <div data-testid="tab-header" className="flex h-14 items-center gap-2 px-3">
+          {pathname.startsWith("/gatepass") && (
+            // Full-bleed, above the title: the first thing seen at a gate with no signal.
+            <p data-testid="offline-banner" role="status" className="flex items-center justify-center gap-2 bg-verified px-4 py-1.5 text-center text-[13px] font-bold text-white">
+              <Icon name="wifiOff" className="size-4 shrink-0" />
+              <span>Saved Offline • Works Without Internet</span>
+            </p>
+          )}
+          {top && pathname !== "/plan" ? (
+            <div data-testid="tab-header" className="flex h-14 items-center gap-1.5 px-3">
               {home ? (
                 <>
-                  {/* Narrow phones: the city name needs the room more than the mark does. */}
-                  <Logo className="size-8 shrink-0 max-[379px]:hidden" />
-                  <label className="relative min-w-0">
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    <Logo className="h-6 w-auto" />
+                    <span translate="no" className="font-[family-name:var(--font-heading)] text-[19px] font-extrabold tracking-tight text-ink max-[359px]:hidden">
+                      Valky
+                    </span>
+                  </span>
+                  <label className="relative flex min-w-0 items-center rounded-full bg-slate-100 pl-2.5">
                     <span className="sr-only">{t("City")}</span>
+                    <Icon name="pin" className="pointer-events-none size-4 shrink-0 text-slate-600" />
                     <select
                       aria-label="City"
                       value={city}
                       onChange={(e) => setCity(e.target.value as CityKey)}
-                      className="min-h-10 max-w-full cursor-pointer appearance-none truncate rounded-full bg-transparent py-1 pl-1 pr-6 font-[family-name:var(--font-heading)] text-[15px] font-bold text-ink"
+                      className="min-h-9 max-w-full cursor-pointer appearance-none truncate rounded-full bg-transparent py-1 pl-1 pr-6 text-[13px] font-bold text-ink"
                     >
                       {CITIES.map((c) => (
                         <option key={c.key} value={c.key}>
@@ -127,43 +148,60 @@ function Shell({ children }: { children: ReactNode }) {
                         </option>
                       ))}
                     </select>
-                    <Icon name="chevron" className="pointer-events-none absolute right-1 top-1/2 size-4 -translate-y-1/2 text-slate-600" />
+                    <Icon name="chevron" className="pointer-events-none absolute right-1.5 top-1/2 size-4 -translate-y-1/2 text-slate-600" />
                   </label>
                 </>
               ) : (
                 <p data-testid="view-title" className="min-w-0 flex-1 truncate pl-1 font-[family-name:var(--font-heading)] text-lg font-extrabold">
-                  {t(title)}
+                  {pathname === "/plan" ? "My Day • Full Schedule" : t(title)}
                 </p>
               )}
               <div className="ml-auto flex shrink-0 items-center gap-1.5">
                 {home && (
-                  // One button: it names the language you would switch to.
+                  // One control, both languages always readable, so the way back is never lost.
                   <button
                     type="button"
                     data-testid="lang"
-                    // Always in the other language, so someone who cannot read this one can find the way back.
                     translate="no"
                     aria-label={lang === "en" ? "Switch to Telugu" : "Switch to English"}
                     onClick={() => setLang(lang === "en" ? "te" : "en")}
-                    className="min-h-10 shrink-0 rounded-full border border-line bg-white px-3 text-xs font-bold text-royal"
+                    className="flex min-h-9 shrink-0 items-center rounded-full bg-slate-100 p-0.5 text-xs font-bold"
                   >
-                    {lang === "en" ? "తెలుగు" : "English"}
+                    <span className={`rounded-full px-1.5 py-1.5 ${lang === "en" ? "bg-white text-ink shadow-sm" : "text-slate-600"}`}>EN</span>
+                    <span className={`rounded-full px-1.5 py-1.5 ${lang === "te" ? "bg-white text-ink shadow-sm" : "text-slate-600"}`}>తెలుగు</span>
                   </button>
                 )}
-                <SaverToggle saver={saver} compact />
-                <Bell />
+                {actions}
+                <GuideButton />
+                {!actions && !home && (
+                  <>
+                    <SaverToggle saver={saver} compact />
+                    <Bell />
+                  </>
+                )}
               </div>
             </div>
           ) : (
-            // A pushed screen: a way back and the name of where you are. No bottom bar.
-            <div data-testid="back-header" className="flex h-14 items-center gap-1 pl-1.5 pr-3">
-              <button type="button" onClick={back} data-testid="back" aria-label={t("Back")} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full pl-1.5 pr-3 text-sm font-semibold text-royal hover:bg-tint">
-                <Icon name="back" className="size-5" />
-                {t("Back")}
+            // A pushed screen: a way back, the name of where you are and one line about it.
+            <div data-testid="back-header" className="flex min-h-14 items-center gap-1 py-1.5 pl-1.5 pr-3">
+              <button type="button" onClick={back} data-testid="back" aria-label="Back" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink hover:bg-slate-100">
+                <Icon name="back" className="size-[22px]" />
               </button>
-              <p data-testid="view-title" className="min-w-0 flex-1 truncate text-right font-[family-name:var(--font-heading)] text-[15px] font-bold">
-                {t(title)}
-              </p>
+              <div className="min-w-0 flex-1">
+                <p data-testid="view-title" className="truncate font-[family-name:var(--font-heading)] text-[17px] font-bold leading-tight tracking-tight">
+                  {pathname === "/plan" ? "My Day • Full Schedule" : t(title)}
+                </p>
+                {pathname !== "/plan" && (
+                  <p data-testid="view-note" className="truncate text-[12.5px] leading-tight text-slate-600">
+                    {note ?? screen?.[3]}
+                  </p>
+                )}
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {actions}
+                {/* The designs keep these top bars to their own buttons; the guide stays one tap away elsewhere. */}
+                {!actions && !["/refer", "/route", "/gatepass"].some((p) => pathname.startsWith(p)) && <GuideButton />}
+              </div>
             </div>
           )}
           {!online && (
@@ -174,8 +212,8 @@ function Shell({ children }: { children: ReactNode }) {
           )}
         </header>
 
-        {/* pb-24 keeps the last row of a list clear of the bottom bar; pushed screens have no bar to clear. */}
-        <main data-top={top} className={`min-w-0 flex-1 px-4 pt-4 print:p-0 ${top ? "pb-24" : "pb-8"}`}>
+        {/* pb-24 keeps the last row of a list clear of the bottom bar, which is on every screen. */}
+        <main data-top={top} className="min-w-0 flex-1 px-4 pb-24 pt-4 print:p-0">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={`${pathname}:${city}`}
@@ -192,13 +230,13 @@ function Shell({ children }: { children: ReactNode }) {
         <DriveDrawer />
         <Reminders />
 
-        {top && (
-          <nav aria-label="Main" data-testid="tabbar" className="fixed inset-x-0 bottom-0 z-40 mx-auto grid w-full max-w-md grid-cols-4 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] print:hidden">
+        {(
+          <nav aria-label="Main" data-testid="tabbar" className="fixed inset-x-0 bottom-0 z-40 mx-auto grid w-full max-w-[430px] grid-cols-4 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] print:hidden">
             {NAV.map((item) => {
-              const active = pathname === item.href;
+              const active = (top ? pathname : (screen?.[4] ?? "/")) === item.href;
               const count = item.href === "/plan" ? saved.length : 0;
               return (
-                <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={`relative flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${active ? "text-royal" : "text-slate-600"}`}>
+                <Link key={item.href} href={item.href} aria-current={active && top ? "page" : undefined} className={`relative flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${active ? "text-royal" : "text-slate-600"}`}>
                   <span className="relative flex h-7 w-14 items-center justify-center">
                     {/* One tint that slides to the tab you are on. */}
                     {active && <motion.span layoutId="nav-lens" data-testid="nav-lens" transition={{ type: "spring", stiffness: 380, damping: 30 }} className="absolute inset-0 rounded-full bg-tint" />}

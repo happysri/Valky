@@ -301,7 +301,7 @@ function PivotCard({ status }: { status: GateStatus }) {
                   <span className="font-semibold text-ink">≈ {formatKm(km)}</span> from {closed.area} · open till {time12(w.end)}
                 </p>
                 <p className="text-xs text-slate-600">
-                  {transitName()} ≈ ₹{metroFare(km)} · Rapido bike ≈ ₹{bikeFare(km)}
+                  {transitName()} ≈ ₹{metroFare(km)} · Bike taxi ≈ ₹{bikeFare(km)}
                 </p>
                 <button
                   type="button"

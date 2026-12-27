@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { areaPoint, areaNames, dayCost, findArea } from "@/lib/areas";
 import { ROLE_TYPES, WALKINS } from "@/lib/data";
 import { driveKey, NO_EXTERNALS, toWalkin, type ExternalDrive } from "@/lib/external";
-import { asksForFee, isoDay, type Extracted } from "@/lib/extract";
+import { asksForFee, basicExtract, isoDay, type Extracted } from "@/lib/extract";
 import { flashcardsFor } from "@/lib/flashcards";
 import { timeWindow } from "@/lib/format";
 import { autoFare, bikeFare, formatKm, formatMinutes, metroFare, roadKm, travelMinutes } from "@/lib/geo";
@@ -17,6 +17,7 @@ import { EMPTY_RESUME, basicReview, isResumeEmpty } from "@/lib/review";
 import type { Resume, RoleType, Walkin } from "@/lib/types";
 import { useAuth } from "./Auth";
 import { Icon } from "./icons";
+import { EditorialIllustration } from "./EditorialIllustration";
 import { DataNote, DayLabel, PageHeader, btnGhost, btnPrimary, inputCls } from "./ui";
 import { Pitch } from "./WalkinExtras";
 
@@ -64,6 +65,10 @@ const readFile = (file: File) =>
     reader.readAsDataURL(file);
   });
 
+/** A sample forward dated today, from a company that does not exist. */
+const sampleForward = (now: Date) =>
+  `Walk-in Drive at Northwind Infotech\nRole: Junior Java Developer (Freshers 2025/2026)\nDate: ${now.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}, 10:00 AM to 1:00 PM\nVenue: Mindspace, Madhapur, Hyderabad. Near Inorbit Mall\nSkills: Java, SQL\nCarry 2 resumes and photo ID. No registration fee.`;
+
 export function AnalyzeView() {
   const auth = useAuth();
   const [externals, setExternals] = useStored<ExternalDrive[]>(KEYS.external, NO_EXTERNALS);
@@ -87,6 +92,17 @@ export function AnalyzeView() {
     if (!IMAGE_TYPES.includes(file.type)) return setError("Upload a JPG, PNG or WebP image.");
     if (file.size > MAX_IMAGE_BYTES) return setError("That image is over 3 MB. Take a screenshot of the poster and upload that instead.");
     setImage(file);
+  };
+
+  /** One tap: a made-up forward, read by the built-in reader on this phone. Nothing is sent anywhere. */
+  const trySample = () => {
+    const sample = sampleForward(new Date());
+    setError(null);
+    setImage(null);
+    setText(sample);
+    setForm(toForm(basicExtract(sample, new Date())));
+    setMeta({ fee: false, source: "basic", isWalkin: true, limit: null });
+    setFeeOverride(false);
   };
 
   const analyze = async (e: React.FormEvent) => {
@@ -328,26 +344,39 @@ export function AnalyzeView() {
   /* ---------- Step 1: paste ---------- */
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title="Paste Walk-in" subtitle="Found a drive on WhatsApp, Telegram or Instagram? Get your route, fares, pitch and mock prep for it." />
+      <h1 className="sr-only">Paste Drive</h1>
       <form onSubmit={analyze} className="grid gap-4">
-        <div className="card grid gap-4 rounded-3xl p-4">
+        <section data-testid="paste-banner" className="overflow-hidden rounded-2xl border border-amber-200/70 bg-linear-to-br from-[#fef3c7] to-[#fde9c8] shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
+          <EditorialIllustration name="paste-drive-hero" fill />
+          <div className="bg-[#fffaf0] px-4 py-3 text-center">
+            <p className="font-[family-name:var(--font-heading)] text-base font-bold tracking-tight">Paste WhatsApp or Telegram Forwards</p>
+            <p className="text-[13px] text-slate-600">AI instantly extracts route, timings &amp; prep</p>
+          </div>
+        </section>
+
+        <div className="card grid gap-3 rounded-2xl border-dashed border-royal/40 p-4">
           <label className="block">
-            <span className="mb-2 block text-[15px] font-extrabold text-ink">Paste Forwarded Message / Post Here</span>
+            <span className="mb-2 flex items-center gap-2 text-sm font-bold text-ink">
+              <Icon name="chat" className="size-[18px] shrink-0" />
+              Paste Forwarded Message / Post Here
+            </span>
             <textarea
               data-testid="paste-text"
               value={text}
               onChange={(e) => setText(e.target.value.slice(0, 6000))}
-              rows={7}
-              placeholder={"e.g.\nWalk-in at Acme Tech for Java Developer\nDate: 24 Dec, 10 AM to 2 PM\nVenue: Mindspace, Madhapur, near Inorbit Mall"}
-              className={inputCls}
+              rows={4}
+              placeholder="Walk-in drive at Acme Tech for Junior Java Developer • Dec 24, 10:00 AM • Mindspace, Madhapur, Hyd. Carry 2 resumes."
+              className={`${inputCls} rounded-xl text-sm`}
             />
           </label>
-          <label data-testid="paste-upload" className="flex min-h-[5.5rem] cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-slate-300 bg-mist px-4 py-3 text-center">
-            <span className="flex items-center gap-2 text-sm font-bold text-royal">
-              <Icon name="file" className="size-5 shrink-0" />
-              Upload Poster / Screenshot
-            </span>
-            <span className="break-all text-xs text-slate-600">{image ? image.name : "JPG, PNG or WebP · up to 3 MB"}</span>
+          <button type="button" data-testid="paste-sample" onClick={trySample} className="inline-flex min-h-10 items-center gap-2 justify-self-start rounded-full border border-royal/30 bg-tint px-3.5 text-[13px] font-bold text-royal">
+            <Icon name="sparkle" className="size-4" />
+            Try Sample WhatsApp Forward
+          </button>
+          <label data-testid="paste-upload" className="flex min-h-12 cursor-pointer flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-xl border border-dashed border-slate-300 bg-white px-3.5 py-2.5">
+            <Icon name="file" className="size-[18px] shrink-0 text-slate-700" />
+            <span className="text-sm font-semibold text-ink">Upload Poster / Screenshot</span>
+            <span className="w-full break-all pl-7 text-xs text-slate-600">{image ? image.name : "JPG, PNG or WebP · up to 3 MB"}</span>
             <input type="file" accept={IMAGE_TYPES.join(",")} className="sr-only" onChange={(e) => pickImage(e.target.files?.[0])} />
             {image && (
               <button type="button" onClick={(e) => (e.preventDefault(), setImage(null))} className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-slate-600 hover:text-red-600">
@@ -361,7 +390,8 @@ export function AnalyzeView() {
               {error}
             </p>
           )}
-          <button type="submit" disabled={busy} data-testid="paste-submit" className={`${btnPrimary} min-h-12 w-full text-[15px]`}>
+          <button type="submit" disabled={busy} data-testid="paste-submit" className={`${btnPrimary} w-full`}>
+            <Icon name="sparkle" className="size-[18px]" />
             {busy ? "Reading the post…" : "Extract Route, Fares & Prep →"}
           </button>
         </div>
@@ -378,7 +408,7 @@ export function AnalyzeView() {
       </form>
 
       {externals.length > 0 && (
-        <section aria-label="Posts you analyzed" className="card mt-4 rounded-3xl p-4">
+        <section aria-label="Posts you analyzed" className="card mt-4 rounded-2xl p-4">
           <h2 className="text-sm font-semibold">Posts you analyzed</h2>
           <ul className="mt-2 grid gap-1.5">
             {externals.slice(0, 5).map((x) => (
@@ -408,7 +438,7 @@ function FeeCheck({ text, signedIn }: { text: string; signedIn: boolean }) {
   const fee = pasted && asksForFee(text);
   if (fee) {
     return (
-      <section data-testid="fee-check" data-state="fee" aria-live="polite" className="rounded-3xl border border-red-200 bg-red-50 p-4">
+      <section data-testid="fee-check" data-state="fee" aria-live="polite" className="rounded-2xl border border-red-200 bg-red-50 p-4">
         <h2 className="flex items-center gap-2 text-[15px] font-extrabold text-red-800">
           <Icon name="flag" className="size-5 shrink-0" />
           Instant Safety &amp; Fee Check
@@ -419,19 +449,29 @@ function FeeCheck({ text, signedIn }: { text: string; signedIn: boolean }) {
     );
   }
   return (
-    <section data-testid="fee-check" data-state={pasted ? "clear" : "waiting"} aria-live="polite" className="rounded-3xl border border-emerald-200 bg-emerald-50 p-4">
-      <h2 className="flex items-center gap-2 text-[15px] font-extrabold text-verified-ink">
-        <Icon name="shield" className="size-5 shrink-0" />
-        Instant Safety &amp; Fee Check
-      </h2>
-      {pasted ? (
-        <>
-          <p className="mt-1 text-sm font-semibold text-verified-ink">Zero-Fee Drive • Safe to attend • {signedIn ? "Earn +1 Credit" : "Sign in to earn +1 Credit"}</p>
-          <p className="mt-1 text-[13px] text-emerald-900">No fee, deposit or payment wording found in this post. Still confirm the venue with the company before you travel.</p>
-        </>
-      ) : (
-        <p className="mt-1 text-[13px] text-emerald-900">Paste a post and Valky checks it for registration fees and deposits straight away. Zero-fee drives earn +1 credit once approved.</p>
-      )}
+    <section data-testid="fee-check" data-state={pasted ? "clear" : "waiting"} aria-live="polite">
+      <h2 className="mb-2 text-base font-bold tracking-tight">Instant Safety &amp; Fee Check</h2>
+      <div className="card rounded-2xl p-4">
+        {pasted ? (
+          <>
+            <p className="flex items-center gap-2 text-sm font-bold text-verified-ink">
+              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-verified text-white">
+                <Icon name="check" className="size-3.5" />
+              </span>
+              Zero-Fee Drive • Verified
+            </p>
+            <p className="mt-1 text-[13px] text-slate-600">No consultancies or fee reported here. Safe to attend • Earn +1 Credit</p>
+          </>
+        ) : (
+          <>
+            <p className="flex items-center gap-2 text-sm font-bold text-verified-ink">
+              <Icon name="shield" className="size-5 shrink-0" />
+              Checked on this phone as you paste
+            </p>
+            <p className="mt-1 text-[13px] text-slate-600">Paste a post and Valky checks it for registration fees and deposits straight away. Zero-fee drives earn +1 credit once approved.</p>
+          </>
+        )}
+      </div>
     </section>
   );
 }

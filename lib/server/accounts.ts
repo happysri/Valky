@@ -19,7 +19,7 @@ type Row = Record<string, unknown>;
 const first = (r: { rows: unknown[] }) => (r.rows[0] as Row | undefined) ?? null;
 
 /** Creates the account and its starting credit (1) together. Returns null if the email is taken. */
-export async function createUser(db: Db, email: string, passwordHash: string, name: string | null, phone: string | null = null): Promise<string | null> {
+export async function createUser(db: Db, email: string, passwordHash: string | null, name: string | null, phone: string | null = null): Promise<string | null> {
   const row = first(
     await db.query(
       `WITH u AS (

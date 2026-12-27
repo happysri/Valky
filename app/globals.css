@@ -4,13 +4,15 @@
   /* One visual system, 60-30-10.
      60: slate canvas and white cards. 30: slate ink and hairlines. 10: Royal Indigo accents,
      with Warm Orange kept for the primary action and Emerald for verified and cheapest. */
-  --color-mist: #f8fafc;
-  --color-line: #e2e8f0;
+  --color-mist: #f5f6f8;
+  --color-line: #e5e7eb;
   --color-ink: #0f172a;
   --color-royal: #3b5bdb;
   --color-tint: #edf2ff;
   --color-action: #ea580c;
   --color-verified: #059669;
+  /* Warm cream behind illustrations and money-saving tips. */
+  --color-cream: #fef3c7;
   /* Emerald dark enough to read as text on white and on its own pale pill. */
   --color-verified-ink: #047857;
   /* Transit chips share the accent, so the page never carries a second blue. */
@@ -22,7 +24,7 @@
 
 /* The one card surface: pure white, a hairline, the faintest lift. */
 @utility card {
-  @apply border border-line bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)];
+  @apply border border-line bg-white shadow-[0_2px_8px_rgba(15,23,42,0.04)];
 }
 
 /* Bars and sheets that sit over scrolling content. */

@@ -300,3 +300,19 @@ CREATE TABLE IF NOT EXISTS ai_usage (
   used     integer NOT NULL DEFAULT 0 CHECK (used >= 0),
   PRIMARY KEY (subject, kind, day)
 );
+
+-- One-time sign-in codes sent by SMS. One live code per mobile number; the code itself is never
+-- stored, only a keyed hash. Rows are removed when a code is used and replaced when a new one is sent.
+CREATE TABLE IF NOT EXISTS otp_codes (
+  phone        text PRIMARY KEY CHECK (phone ~ '^\+91[6-9][0-9]{9}$'),
+  code_hash    text NOT NULL,
+  expires_at   timestamptz NOT NULL,
+  attempts     integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  -- Sends in the current hour, to cap SMS cost and stop a number being flooded.
+  sent_count   integer NOT NULL DEFAULT 1,
+  window_start timestamptz NOT NULL DEFAULT now(),
+  sent_at      timestamptz NOT NULL DEFAULT now()
+);
+
+-- Set the first time the number's owner signs in with a code.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_verified_at timestamptz;

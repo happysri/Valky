@@ -38,7 +38,7 @@ export function ProfileHero() {
   const nextStep = steps.find((s) => !s.done);
 
   return (
-    <section aria-label="Your profile" data-testid="profile-hero" className="card mb-4 rounded-3xl p-4">
+    <section aria-label="Your profile" data-testid="profile-hero" className="card mb-4 rounded-2xl p-4">
       <div className="flex items-center gap-3.5">
         <span aria-hidden="true" data-testid="avatar" className="flex size-14 shrink-0 items-center justify-center rounded-full bg-tint font-[family-name:var(--font-heading)] text-lg font-extrabold text-royal">
           {initials(name)}

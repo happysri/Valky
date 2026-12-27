@@ -25,15 +25,25 @@ export async function buildPoster(url: string, code: string | null): Promise<Uin
   const centre = (text: string, y: number, size: number, font = regular, color = ink) =>
     page.drawText(text, { x: (W - font.widthOfTextAtSize(text, size)) / 2, y, size, font, color });
 
-  // Header band
-  page.drawRectangle({ x: 0, y: H - 150, width: W, height: 150, color: royal });
-  centre("Valky", H - 85, 54, bold, white);
-  centre("Walk  \u2022  Verify  \u2022  Print  \u2022  Travel", H - 120, 16, regular, white);
+  // Header: the Valky logo (mark, name and tagline in one picture). Falls back to a text band offline.
+  const logo = await fetch("/valky-logo.png")
+    .then((r) => (r.ok ? r.arrayBuffer() : null))
+    .then((b) => (b ? doc.embedPng(b) : null))
+    .catch(() => null);
+  if (logo) {
+    const side = 178;
+    page.drawImage(logo, { x: (W - side) / 2, y: H - side - 6, width: side, height: side });
+    page.drawRectangle({ x: 60, y: H - 190, width: W - 120, height: 2, color: royal });
+  } else {
+    page.drawRectangle({ x: 0, y: H - 150, width: W, height: 150, color: royal });
+    centre("Valky", H - 85, 54, bold, white);
+    centre("Walk  \u2022  Verify  \u2022  Print  \u2022  Travel", H - 120, 16, regular, white);
+  }
 
-  centre("Stop checking 10 WhatsApp groups!", H - 215, 28, bold);
-  centre("Walk-in interviews for freshers, in one place.", H - 245, 15, regular, slate);
+  centre("Stop checking 10 WhatsApp groups!", H - 232, 28, bold);
+  centre("Walk-in interviews for freshers, in one place.", H - 260, 15, regular, slate);
 
-  let y = H - 300;
+  let y = H - 304;
   for (const point of POSTER_POINTS) {
     const size = 17;
     const width = regular.widthOfTextAtSize(point, size) + 26;

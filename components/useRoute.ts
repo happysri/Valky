@@ -63,8 +63,8 @@ export function useRoute() {
   const totalMin = measured.reduce((sum, km) => sum + travelMinutes(km) + buffer, 0);
   const fares = [
     { key: "metro", label: transitName(), amount: measured.reduce((sum, km) => sum + metroFare(km), 0), basis: activeCity().transitNote },
-    { key: "bike", label: "Rapido Bike Taxi", amount: bikeFare(totalKm), basis: `₹${BIKE_RATE}/km` },
-    { key: "auto", label: "Auto / Uber Auto", amount: autoFare(totalKm), basis: `₹${AUTO_RATE}/km` },
+    { key: "bike", label: "Bike Taxi", amount: bikeFare(totalKm), basis: `₹${BIKE_RATE}/km` },
+    { key: "auto", label: "Auto", amount: autoFare(totalKm), basis: `₹${AUTO_RATE}/km` },
   ];
   const cheapest = Math.min(...fares.map((f) => f.amount));
 

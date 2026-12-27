@@ -23,7 +23,7 @@ const PROMPTS: { topic: Topic; label: string }[] = [
 /** Typed questions are routed by keyword; this assistant is rule-based and works offline. */
 function topicFor(text: string): Topic | "unknown" {
   const t = text.toLowerCase();
-  if (/\b(print\w*|xerox|photocop\w*|copy shop|copies)\b/.test(t)) return "print";
+  if (/\b(print\w*|[xzj]erox\w*|photocop\w*|copy shop|copies)\b/.test(t)) return "print";
   if (/\b(food|tiffins?|lunch|meals?|eat|breakfast|hungry|mess)\b/.test(t)) return "food";
   if (/\b(checklist|documents?|carry|bring|aadhaar|aadhar)\b/.test(t)) return "checklist";
   return "unknown";
