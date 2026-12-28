@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { time12 } from "@/lib/format";
+import { VERIFY_METHODS } from "@/lib/verify";
 import { Icon } from "./icons";
 import { btnGhost, btnPrimary, inputCls } from "./ui";
 
@@ -95,6 +96,8 @@ export function AdminQueue() {
   const [drives, setDrives] = useState<Drive[] | null>(null);
   const [counts, setCounts] = useState<Counts | null>(null);
   const [cutoffs, setCutoffs] = useState<Record<string, string>>({});
+  /** How each drive was checked, chosen before Approve. */
+  const [methods, setMethods] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -129,7 +132,7 @@ export function AdminQueue() {
       const res = await fetch("/api/admin/queue", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: d.id, action, ...(action === "approve" || action === "cutoff" ? { gateCutoff } : {}) }),
+        body: JSON.stringify({ id: d.id, action, ...(action === "approve" || action === "cutoff" ? { gateCutoff } : {}), ...(action === "approve" ? { method: methods[d.id] } : {}) }),
       });
       const data = (await res.json().catch(() => null)) as { ok?: boolean; credited?: boolean; message?: string } | null;
       if (!res.ok || !data?.ok) setError(data?.message ?? "Could not save the decision.");
@@ -256,7 +259,26 @@ export function AdminQueue() {
                     Not a fee post — move to Pending
                   </button>
                 ) : (
-                  <button type="button" disabled={busy === d.id} onClick={() => void act(d, "approve")} className={`${btnPrimary} w-full`} data-testid="queue-approve">
+                  <label className="text-xs font-semibold text-slate-700">
+                    How did you verify it?
+                    <select
+                      aria-label={`How ${d.company} was verified`}
+                      data-testid="queue-method"
+                      value={methods[d.id] ?? ""}
+                      onChange={(e) => setMethods((m) => ({ ...m, [d.id]: e.target.value }))}
+                      className={`${inputCls} mt-1`}
+                    >
+                      <option value="">Choose one…</option>
+                      {VERIFY_METHODS.map((m) => (
+                        <option key={m.key} value={m.key}>
+                          {m.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {d.status === "quarantined" ? null : (
+                  <button type="button" disabled={busy === d.id || !methods[d.id]} onClick={() => void act(d, "approve")} className={`${btnPrimary} w-full disabled:opacity-60`} data-testid="queue-approve">
                     {d.status === "approved" ? "Re-verify (Verified Today)" : "Approve (Verified Today)"}
                   </button>
                 )}

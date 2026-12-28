@@ -8,7 +8,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "postinstall": "node scripts/copy-pdf-worker.mjs",
-    "db:local": "node scripts/local-db.mjs"
+    "db:local": "node scripts/local-db.mjs",
+    "test:extract": "tsc tests/extract.test.ts --outDir node_modules/.cache/valky --module commonjs --target es2022 --skipLibCheck --esModuleInterop --ignoreConfig --types node && node node_modules/.cache/valky/tests/extract.test.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { time12 } from "@/lib/format";
 import { EMPTY_IDS, KEYS, toggle, useHydrated, useStored } from "@/lib/hooks";
 import { useT } from "@/lib/i18n";
-import { MORNING_CHECKLIST } from "@/lib/places";
+import { checklistFor } from "@/lib/places";
 import { EMPTY_RESUME } from "@/lib/review";
 import type { GatePass, Resume } from "@/lib/types";
 import { useHeaderNote } from "@/lib/signals";
@@ -41,7 +41,7 @@ function useBattery() {
 const longDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 
 /** What the code says when the security desk scans it: the same lines that are printed on the pass. */
-const qrText = (p: GatePass) => `Valky gate pass\nID: ${p.ref}\n${p.company}\n${p.role}\n${p.date} ${p.start}-${p.end}`;
+const qrText = (p: GatePass) => `Valky drive card (personal reference, not an entry permit)\nRef: ${p.ref}\n${p.company}\n${p.role}\n${p.date} ${p.start}-${p.end}`;
 
 /** The pass ID as a QR code, drawn as one SVG path in the page itself: no image to fetch, so it shows with no network. */
 function QrBadge({ value, label }: { value: string; label: string }) {
@@ -60,7 +60,7 @@ function QrBadge({ value, label }: { value: string; label: string }) {
 }
 
 /**
- * Offline Gate Pass: everything to show and say at the gate, kept on the phone.
+ * Offline Drive Card: everything to show and say at the gate, kept on the phone.
  * Opening the screen saves the pass, so it is there when the venue has no signal.
  */
 export function GatePassView() {
@@ -87,18 +87,19 @@ export function GatePassView() {
   const [resume] = useStored<Resume>(KEYS.resume, EMPTY_RESUME);
   const firstName = resume.name.trim().split(/\s+/)[0] ?? "";
   useHeaderNote(battery !== null ? `Battery Saver Active • ${battery}%` : "Battery Saver Active");
+  const MORNING_CHECKLIST = checklistFor(pass?.documents);
   const packed = MORNING_CHECKLIST.filter((i) => ticked.includes(i)).length;
   const percent = Math.round((packed / MORNING_CHECKLIST.length) * 100);
   const ready = packed === MORNING_CHECKLIST.length;
 
   return (
     <>
-      <h1 className="sr-only">{t("Offline Gate Pass")}</h1>
+      <h1 className="sr-only">{t("Offline Drive Card")}</h1>
       {!(w && pass) && <DrivePicker pick={pick} />}
 
       {w && pass && (
         <div className="grid gap-4">
-          <section data-testid="pass-card" aria-label="Gate pass" className="card rounded-2xl border-dashed border-slate-300 p-4">
+          <section data-testid="pass-card" aria-label="Drive card" className="card rounded-2xl border-dashed border-slate-300 p-4">
             <div className="flex items-center gap-3">
               <Monogram name={pass.company} className="size-11 text-sm" />
               <div className="min-w-0 flex-1">
@@ -111,7 +112,7 @@ export function GatePassView() {
 
             <div className="mt-3 flex items-center gap-3 border-y border-dashed border-slate-300 py-3">
               <p data-testid="pass-id" className="num min-w-0 flex-1 break-all text-[26px] font-extrabold leading-none tracking-tight text-ink">
-                ID: {pass.ref}
+                Ref: {pass.ref}
               </p>
               <QrBadge value={qrText(pass)} label={`QR code for walk-in ID ${pass.ref}`} />
             </div>
@@ -229,7 +230,7 @@ export function GatePassView() {
                   <Icon name="ticket" className="size-4 text-verified-ink" />
                   {p.company}
                 </button>
-                <button type="button" aria-label={`Remove the ${p.company} gate pass`} onClick={() => remove(p.id)} className="flex size-10 items-center justify-center rounded-full text-slate-600 hover:text-red-600">
+                <button type="button" aria-label={`Remove the ${p.company} drive card`} onClick={() => remove(p.id)} className="flex size-10 items-center justify-center rounded-full text-slate-600 hover:text-red-600">
                   <Icon name="x" className="size-4" />
                 </button>
               </li>

@@ -132,7 +132,7 @@ export function RouteView() {
               <MascotArt width={56} height={64} />
             </span>
             <div className="min-w-0 flex-1">
-              <h2 className="text-[15px] font-extrabold text-amber-950">{itPark ? "Save ₹40 on Surge!" : "Skip the last-stretch surge"}</h2>
+              <h2 className="text-[15px] font-extrabold text-amber-950">{itPark ? "Could save about ₹40 on surge" : "Skip the last-stretch surge"}</h2>
               <p className="text-sm font-semibold text-amber-950">Walk 400m from {transitName()} to main gate</p>
               <p className="mt-1.5 inline-block rounded-md bg-amber-200/70 px-2 py-0.5 text-[11.5px] font-medium text-amber-950">Avoid high auto fares outside station</p>
             </div>

@@ -133,7 +133,7 @@ export function leaveNotice(first: Walkin, leaveMin: number, detail: string, del
     body: `${detail}. Reporting time ${time12(first.start)} at ${first.landmark || first.area}.`,
     links: [
       { label: "Open route", href: "/route" },
-      { label: "Gate pass", href: "/gatepass" },
+      { label: "Drive card", href: "/gatepass" },
     ],
     at: now.toISOString(),
     read: false,

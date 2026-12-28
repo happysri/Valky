@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Pressable, View } from "react-native";
 import { time12 } from "@core/format";
-import { MORNING_CHECKLIST } from "@core/places";
+import { checklistFor } from "@core/places";
 import { makeGatePass } from "@core/survival";
 import { DocThumb, GradArt } from "@/art";
 import { useDay } from "@/data";
@@ -39,8 +39,8 @@ export default function GatePassScreen() {
 
   if (!pass) {
     return (
-      <Screen title="Offline Gate Pass" subtitle="Your entry details, saved on this phone">
-        <Empty icon="ticket" title="No gate pass yet" body="Add a walk-in to My Day and its gate pass appears here, ready to show at the gate." />
+      <Screen title="Offline Drive Card" subtitle="Your drive details, saved on this phone">
+        <Empty icon="ticket" title="No drive card yet" body="Add a walk-in to My Day and its drive card appears here, ready to read out at the venue." />
         <Btn kind="accent" label="Show walk-ins" trailing="arrow" onPress={() => router.push("/walkins")} />
       </Screen>
     );
@@ -48,12 +48,13 @@ export default function GatePassScreen() {
 
   const ticks = state.ticks[pass.id] ?? [];
   const toggle = (item: string) => set({ ticks: { ...state.ticks, [pass.id]: ticks.includes(item) ? ticks.filter((t) => t !== item) : [...ticks, item] } });
-  const left = MORNING_CHECKLIST.length - ticks.length;
+  const items = checklistFor(pass?.documents);
+  const left = items.filter((i) => !ticks.includes(i)).length;
   const first = (state.name || state.user?.name || "").split(" ")[0];
   const date = new Date(`${pass.date}T00:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
 
   return (
-    <Screen title="Offline Gate Pass" subtitle={saved ? `Saved ${new Date(saved.savedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} • opens with no network` : "Not saved yet"} banner={banner}>
+    <Screen title="Offline Drive Card" subtitle={saved ? `Saved ${new Date(saved.savedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} • opens with no network` : "Not saved yet"} banner={banner}>
       <Card style={{ gap: 12, borderStyle: "dashed" }}>
         <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
           <Monogram name={pass.company} size={42} />
@@ -68,7 +69,7 @@ export default function GatePassScreen() {
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.line, borderStyle: "dashed", paddingVertical: 12 }}>
           <Txt size={25} weight="heavy" style={{ flex: 1 }}>
-            ID: {pass.ref}
+            Ref: {pass.ref}
           </Txt>
           <QR value={pass.ref} size={66} />
         </View>
@@ -83,17 +84,17 @@ export default function GatePassScreen() {
             {pass.venue} · {pass.landmark}
           </Txt>
           <Txt size={13.500} weight="semibold">
-            Show this at the gate for entry
+            Your details for the venue. This is not an entry permit issued by the company.
           </Txt>
         </View>
-        {!saved ? <Btn kind="accent" icon="download" label="Save Gate Pass Offline" onPress={() => set({ passes: [pass, ...state.passes].slice(0, 6) })} /> : null}
+        {!saved ? <Btn kind="accent" icon="download" label="Save Drive Card Offline" onPress={() => set({ passes: [pass, ...state.passes].slice(0, 6) })} /> : null}
       </Card>
 
       <SectionTitle>Morning Essentials Checklist</SectionTitle>
       <Card style={{ padding: 0, overflow: "hidden" }}>
-        {MORNING_CHECKLIST.map((item, i) => {
+        {items.map((item, i) => {
           const on = ticks.includes(item);
-          const d = DETAIL[item] ?? { sub: "", art: "resume" as const };
+          const d = DETAIL[item] ?? { sub: "This drive asks for it", art: "resume" as const };
           return (
             <Pressable key={item} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={item} onPress={() => toggle(item)} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
               <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: on ? C.verified : "#cbd5e1", backgroundColor: on ? C.verified : C.white, alignItems: "center", justifyContent: "center" }}>
@@ -127,7 +128,7 @@ export default function GatePassScreen() {
       </Card>
 
       <DataNote where="device">The pass, your checklist and the QR code are made and stored on this phone only. Opening this screen uses no internet and no AI.</DataNote>
-      {saved ? <Btn kind="danger" small icon="trash" label="Remove this gate pass" onPress={() => set({ passes: state.passes.filter((p) => p.id !== saved.id) })} /> : null}
+      {saved ? <Btn kind="danger" small icon="trash" label="Remove this drive card" onPress={() => set({ passes: state.passes.filter((p) => p.id !== saved.id) })} /> : null}
     </Screen>
   );
 }

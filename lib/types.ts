@@ -59,8 +59,12 @@ export type Walkin = {
   verifiedAt?: string;
   /** Approved drives only: the last entry time the admin confirmed, 24h "HH:MM". */
   gateCutoff?: string;
+  /** Approved drives only: how the admin checked it (a key from lib/verify.ts). */
+  verifyMethod?: string;
   /** Approved drives only: a student pasted it in and the admin then approved it. */
   communityAdded?: boolean;
+  /** Held back after student reports, and only still visible because this user saved it. */
+  underReview?: boolean;
 };
 
 export type ShiftType = "day" | "rotational" | "night";

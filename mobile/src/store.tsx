@@ -20,9 +20,15 @@ export type Stored = {
   external: ExternalDrive[];
   /** Approved drives from the server, kept for offline use. */
   feed: FeedDrive[];
+  /** Listings held back after student reports, as last told by the server. */
+  held: string[];
+  /** Drives this student reported, with the reason chosen. */
+  reported: Record<string, string>;
+  /** Ring 15 minutes before the leave-by time. */
+  alerts: boolean;
   resume: Resume;
   passes: GatePass[];
-  /** Ticked items, by gate pass id. */
+  /** Ticked items, by drive card id. */
   ticks: Record<string, string[]>;
   rain: boolean;
   lang: "en" | "te";
@@ -39,6 +45,9 @@ export const DEFAULTS: Stored = {
   saved: [],
   external: [],
   feed: [],
+  held: [],
+  reported: {},
+  alerts: true,
   resume: EMPTY_RESUME,
   passes: [],
   ticks: {},

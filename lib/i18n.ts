@@ -13,7 +13,7 @@ export const SURVIVAL_TIPS = [
   "In rain, leave 25 minutes early and take the Metro first.",
   "Never hand over original certificates or pay a processing fee, even after selection.",
   "Put your phone on silent before you enter.",
-  "Save the Gate Pass before you leave: it opens with no network.",
+  "Save the Drive Card before you leave: it opens with no network.",
 ];
 
 export function useLang() {
@@ -39,7 +39,7 @@ export function translate(text: string): string | null {
   if (core.length < 2 || !/[A-Za-z]/.test(core)) return null;
   const hit = lookup(core);
   if (hit !== undefined) return m[1] + hit + m[3];
-  // "Stop 1 · Today · Gate pass": a row of pieces. Each piece is translated on its own;
+  // "Stop 1 · Today · Drive card": a row of pieces. Each piece is translated on its own;
   // pieces with no entry (a company, a time) are kept.
   for (const sep of [" · ", " • ", " | "]) {
     if (!core.includes(sep)) continue;

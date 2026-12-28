@@ -114,6 +114,8 @@ export const KEYS = {
   external: "valky.external",
   /** Last fetched list of approved drives, kept so the feed still shows with no network. */
   feed: "valky.feed",
+  /** Listings held back after student reports, as last told by the server. */
+  held: "valky.held",
   home: "valky.home",
   stream: "valky.stream",
   days: "valky.days",

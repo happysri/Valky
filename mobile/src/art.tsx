@@ -135,7 +135,7 @@ export function StudentArt({ width = 96, height = 110 }: Box) {
   );
 }
 
-/** Gate Pass: a graduate giving a thumbs up. */
+/** Drive Card: a graduate giving a thumbs up. */
 export function GradArt({ width = 76, height = 86 }: Box) {
   return (
     <Svg width={width} height={height} viewBox="0 0 76 86">

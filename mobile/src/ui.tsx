@@ -179,7 +179,7 @@ export function Pill({ label, tone = "green", icon }: { label: string; tone?: "g
   return (
     <View style={[styles.pill, { backgroundColor: t[0] }]}>
       {icon ? <Icon name={icon} size={13} color={t[1]} stroke={2.400} /> : null}
-      <Txt size={12} weight="semibold" color={t[1]}>
+      <Txt size={13} weight="semibold" color={t[1]}>
         {label}
       </Txt>
     </View>
@@ -193,11 +193,11 @@ export function DataNote({ where, children }: { where: "device" | "cloud"; child
     <View style={[styles.note, { backgroundColor: device ? C.verifiedSoft : C.tint }]}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <Icon name={device ? "phone" : "cloud"} size={15} color={device ? C.verifiedInk : C.royalDark} />
-        <Txt size={12.500} weight="bold" color={device ? C.verifiedInk : C.royalDark}>
+        <Txt size={13} weight="bold" color={device ? C.verifiedInk : C.royalDark}>
           {device ? "On this phone" : "Cloud AI"}
         </Txt>
       </View>
-      <Txt size={12.500} color={C.body}>
+      <Txt size={13} color={C.body}>
         {children}
       </Txt>
     </View>

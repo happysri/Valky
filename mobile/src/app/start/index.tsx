@@ -10,7 +10,7 @@ import { Btn, Icon, LogoFull, Txt, type IconName } from "@/ui";
 const POINTS: { icon: IconName; title: string; body: string }[] = [
   { icon: "shield", title: "Zero-fee, checked drives", body: "Walk-ins screened for registration and consultancy fees." },
   { icon: "route", title: "Leave-by time and cheapest fare", body: "Metro, bike and auto compared from your PG or hostel." },
-  { icon: "ticket", title: "Gate pass that works offline", body: "Your pass, QR and checklist open with no signal." },
+  { icon: "ticket", title: "Drive card that works offline", body: "Your pass, QR and checklist open with no signal." },
 ];
 
 /** First launch: what Valky is, in one screen, and the way in. */
@@ -60,7 +60,7 @@ export default function Welcome() {
         ))}
       </View>
 
-      <Txt size={12.500} color={C.mute} style={{ textAlign: "center" }}>
+      <Txt size={13} color={C.mute} style={{ textAlign: "center" }}>
         Valky never charges candidates to attend a drive.
       </Txt>
     </FlowScreen>

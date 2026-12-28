@@ -4,7 +4,7 @@ Drop finished artwork here to replace the built-in drawings. Use exactly these f
   refer-friends-hero.png   Refer & Earn banner       (about 600 x 260)
   print-pack-hero.png      Print Pack banner         (about 260 x 200)
   schedule-hero.png        My Day banner             (about 192 x 220)
-  ready-graduate.png       Gate Pass "ready" card    (about 152 x 172)
+  ready-graduate.png       Drive Card "ready" card    (about 152 x 172)
   fare-metro.png           Route & Fares, Metro card (square, about 100 x 100)
   fare-bike.png            Route & Fares, Bike Taxi  (square, about 100 x 100)
   fare-auto.png            Route & Fares, Auto       (square, about 100 x 100)

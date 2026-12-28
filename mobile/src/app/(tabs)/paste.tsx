@@ -28,6 +28,8 @@ export default function PasteDrive() {
   const [form, setForm] = useState<Form | null>(null);
   const [reader, setReader] = useState<string>("");
   const [fee, setFee] = useState(false);
+  /** Fields the reader could not find in the post; the form shows a placeholder for each. */
+  const [missing, setMissing] = useState<string[]>([]);
   const [done, setDone] = useState<{ note: string } | null>(null);
   const edit = (patch: Partial<Form>) => setForm((f) => (f ? { ...f, ...patch } : f));
 
@@ -69,6 +71,7 @@ export default function PasteDrive() {
     setBusy(false);
     setFee(feeFound);
     setReader(how);
+    setMissing([!item.company && "company", !item.role && "role", !item.date && "date", !item.startTime && "start time", !(item.area || findArea(body)) && "area"].filter((x): x is string => Boolean(x)));
     setForm({
       company: item.company ?? "",
       role: item.role ?? "",
@@ -177,7 +180,7 @@ export default function PasteDrive() {
             value={text}
             onChangeText={setText}
             multiline
-            placeholder={"Walk-in drive at Acme Tech for Junior Java Developer • Dec 24, 10:00 AM • Mindspace, Madhapur. Carry 2 resumes."}
+            placeholder={"Paste the full message here, with the company, role, date, time and venue."}
             placeholderTextColor={C.mute}
             style={[styles.input, { minHeight: 110, textAlignVertical: "top" }]}
           />
@@ -192,7 +195,14 @@ export default function PasteDrive() {
               {error}
             </Txt>
           ) : null}
-          {busy ? <ActivityIndicator color={C.action} /> : <Btn icon="sparkle" label="Extract Route, Fares & Prep" trailing="arrow" onPress={() => void extract()} />}
+          {busy ? (
+            <View accessibilityRole="progressbar" style={{ alignItems: "center", gap: 6, paddingVertical: 6 }}>
+              <ActivityIndicator color={C.action} />
+              <Txt size={13} color={C.body}>
+                Reading the post… this can take up to 30 seconds.
+              </Txt>
+            </View>
+          ) : <Btn icon="sparkle" label="Extract Route, Fares & Prep" trailing="arrow" onPress={() => void extract()} />}
         </View>
       ) : null}
 
@@ -214,17 +224,37 @@ export default function PasteDrive() {
             </Card>
           ) : (
             <>
-              <Card tone="green" style={{ gap: 4 }}>
+              <Card tone="amber" style={{ gap: 4 }}>
                 <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-                  <Icon name="shield" color={C.verifiedInk} />
-                  <Txt size={15} weight="bold" color={C.verifiedInk} style={{ flex: 1 }}>
-                    Zero-Fee Post • Not verified by Valky yet
+                  <Icon name="warn" color={C.amberInk} />
+                  <Txt size={15} weight="bold" color={C.amberInk} style={{ flex: 1 }}>
+                    No fee wording found • Not verified
                   </Txt>
                 </View>
                 <Txt size={13.500} color={C.body}>
-                  No fee or deposit wording found. Confirm the venue with the company before you travel. {reader}
+                  Valky has not checked this post with the company. Confirm the date and venue with them before you travel. {reader}
                 </Txt>
               </Card>
+              {missing.length ? (
+                <Card tone="amber" style={{ gap: 4 }}>
+                  <Txt size={15} weight="bold" color={C.amberInk}>
+                    Not found in the post: {missing.join(", ")}
+                  </Txt>
+                  <Txt size={13.500} color={C.body}>
+                    {missing.includes("date") || missing.includes("start time") ? "The date or time shown below is a placeholder, not from the post. " : ""}Fill these in from the original message before you add the drive.
+                  </Txt>
+                </Card>
+              ) : null}
+              {/^\d{4}-\d{2}-\d{2}$/.test(form.date) && form.date < isoDay(new Date()) ? (
+                <Card tone="amber" style={{ gap: 4 }}>
+                  <Txt size={15} weight="bold" color={C.amberInk}>
+                    This drive may be over
+                  </Txt>
+                  <Txt size={13.500} color={C.body}>
+                    The date in the post has passed. Check the post, or correct the date below if Valky read it wrong.
+                  </Txt>
+                </Card>
+              ) : null}
               <Card style={{ gap: 10 }}>
                 <Field label="Company" value={form.company} onChange={(v) => edit({ company: v })} />
                 <Field label="Role" value={form.role} onChange={(v) => edit({ role: v })} />
@@ -254,7 +284,7 @@ export default function PasteDrive() {
         </>
       ) : null}
 
-      <DataNote where="device">The fee check and the built-in reader run on this phone.</DataNote>
+      <DataNote where="device">The fee check and the built-in reader run on this phone. They read typed text only: a fee printed inside a poster image is caught only when the cloud AI reads the poster.</DataNote>
       {hasServer ? <DataNote where="cloud">Tapping Extract sends the pasted text or poster over the internet to Google Gemini to be read, so paste only the job post, never personal chats. Up to 5 AI reads a day.</DataNote> : null}
     </Screen>
   );

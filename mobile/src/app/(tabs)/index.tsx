@@ -12,7 +12,7 @@ const TOOLS: { title: string; sub: string; icon: IconName; href: Href; tone: str
   { title: "Paste Drive", sub: "Forward → route & plan", icon: "chat", href: "/paste", tone: "#fff1e6" },
   { title: "Route & Fares", sub: "Cheapest way there", icon: "route", href: "/route", tone: "#e7f8f0" },
   { title: "Resume Studio", sub: "ATS fixes & Print Pack", icon: "file", href: "/resume", tone: "#edf2ff" },
-  { title: "Gate Pass", sub: "Works without internet", icon: "ticket", href: "/gatepass", tone: "#e7f8f0" },
+  { title: "Drive Card", sub: "Works without internet", icon: "ticket", href: "/gatepass", tone: "#e7f8f0" },
   { title: "Refer & Earn", sub: "Free resume credits", icon: "gift", href: "/refer", tone: "#f1edff" },
   { title: "Print & Food", sub: "₹2/page, meals under ₹80", icon: "pin", href: "/nearby", tone: "#fff7df" },
 ];
@@ -24,10 +24,10 @@ export default function Home() {
   const plan = day.plan;
   const date = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short" });
   const first = (state.name || state.user?.name || "").split(" ")[0];
-  const steps = [Boolean(state.resume.name && state.resume.skills), state.saved.length > 0, Boolean(state.home), state.passes.length > 0];
+  const steps = [Boolean(state.resume.name && state.resume.skills), state.saved.length > 0, Boolean(state.home) && state.saved.length > 0, state.passes.length > 0];
   const done = steps.filter(Boolean).length;
 
-  const headline = day.mode === "saved" ? "your day is planned" : day.mode === "suggested" ? "here is a plan for you" : "plan your day";
+  const headline = day.mode === "saved" ? "your day is planned" : day.mode === "suggested" ? "here is a suggested plan" : "plan your day";
   return (
     <TabScreen
       header={
@@ -37,7 +37,7 @@ export default function Home() {
             <Txt size={18} weight="heavy">
               Valky
             </Txt>
-            <Txt size={12} color={C.mute}>
+            <Txt size={13} color={C.mute}>
               Walk • Verify • Print • Travel
             </Txt>
           </View>
@@ -56,7 +56,7 @@ export default function Home() {
             {first ? `Hi ${first}, ${headline}` : headline.charAt(0).toUpperCase() + headline.slice(1)}
           </Txt>
           <Txt size={14} color="#eaf0ff">
-            {plan ? `${plan.drives.length} ${plan.drives.length === 1 ? "Drive" : "Drives"}${plan.travel !== null ? ` • ₹${plan.travel} Est. Travel` : " • set your area for fares"}` : "Pick a walk-in and Valky builds the schedule."}
+            {plan ? `${plan.drives.length} ${day.mode === "suggested" ? "Suggested " : ""}${plan.drives.length === 1 ? "Drive" : "Drives"}${plan.travel !== null ? ` • ₹${plan.travel} Est. Travel` : " • set your area for fares"}` : "Pick a walk-in and Valky builds the schedule."}
           </Txt>
         </View>
         <StudentArt width={84} height={96} />
@@ -72,12 +72,12 @@ export default function Home() {
           </Txt>
         </View>
         <View style={{ flexDirection: "row", gap: 8 }}>
-          {["Resume", "Drives", "Route", "Gate Pass"].map((label, i) => (
+          {["Resume", "Drives", "Route", "Drive Card"].map((label, i) => (
             <View key={label} style={{ flex: 1, alignItems: "center", gap: 5 }}>
               <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: steps[i] ? C.verified : "#eef1f6" }}>
                 {steps[i] ? <Icon name="check" size={17} color="#fff" stroke={2.600} /> : <Txt size={13} weight="bold" color={C.mute}>{i + 1}</Txt>}
               </View>
-              <Txt size={12} weight="medium" color={C.body} style={{ textAlign: "center" }}>
+              <Txt size={13} weight="medium" color={C.body} style={{ textAlign: "center" }}>
                 {label}
               </Txt>
             </View>
@@ -85,11 +85,16 @@ export default function Home() {
         </View>
         {plan ? (
           <View style={{ gap: 10, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 12 }}>
+            {day.mode === "suggested" ? (
+              <Txt size={13} color={C.body}>
+                Suggested from your area and stream. Nothing is saved until you add a drive to My Day.
+              </Txt>
+            ) : null}
             {plan.items.slice(0, 3).map((it, i) => (
               <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                 <Badge kind={it.kind as BadgeKind} size={34} />
                 <View style={{ flex: 1 }}>
-                  <Txt size={12.500} weight="bold" color={C.body}>
+                  <Txt size={13} weight="bold" color={C.body}>
                     {clock(it.min)}
                   </Txt>
                   <Txt size={14.500} weight="semibold">
@@ -116,7 +121,7 @@ export default function Home() {
               <Txt size={15} weight="bold">
                 {t.title}
               </Txt>
-              <Txt size={12.500} color={C.body}>
+              <Txt size={13} color={C.body}>
                 {t.sub}
               </Txt>
             </Card>

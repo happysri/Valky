@@ -8,9 +8,9 @@ import { Btn, Card, Icon, Txt, type IconName } from "@/ui";
 
 const STEPS: { icon: IconName; title: string; body: string }[] = [
   { icon: "search", title: "Find or Paste Any Drive", body: "Browse zero-fee verified walk-ins or paste any WhatsApp/Telegram message." },
-  { icon: "route", title: "Plan Route & Save ₹100+", body: "Compare Metro vs. Auto fares, get exact Leave-By times & 400m surge-walk tips." },
+  { icon: "route", title: "Plan Route & Compare Fares", body: "Compare Metro vs. Auto fares, get a Leave-By time & short-walk tips to avoid surge. Fares are estimates." },
   { icon: "file", title: "1-Click Print Pack & Resume Fix", body: "Fix missing role keywords & merge Resume + ID + Photo on-device for ₹2/page print shops." },
-  { icon: "ticket", title: "Offline Gate Pass & Live Alerts", body: "Access your Gate ID, checklist & 30-Sec intro pitch even with zero internet." },
+  { icon: "ticket", title: "Offline Drive Card & Live Alerts", body: "Access your Gate ID, checklist & 30-Sec intro pitch even with zero internet." },
 ];
 
 /** Step 4: how Valky works, in four cards, then into the app. */
@@ -35,7 +35,7 @@ export default function Guide() {
       }
     >
       <Txt size={22} weight="heavy" accessibilityRole="header" style={{ textAlign: "center" }}>
-        How Valky Gets You Selected
+        How Valky Gets You There Prepared
       </Txt>
       <Card style={{ alignItems: "center", gap: 10, paddingVertical: 26 }}>
         <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: C.royal, alignItems: "center", justifyContent: "center" }}>

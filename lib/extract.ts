@@ -1,4 +1,4 @@
-import { findArea } from "./areas";
+import { areaNames, findArea } from "./areas";
 import type { RoleType } from "./types";
 
 /** What gets read out of a pasted walk-in post. Every field may be missing. */
@@ -24,7 +24,24 @@ export const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-
 
 /* ---------- Fee / deposit detection ---------- */
 
-const FEE = /\b(registration|processing|training|joining|security|refundable|caution|enrol+ment|placement|consultancy|service)\s+(fee|fees|charge|charges|amount|deposit)\b|\b(security\s+)?deposit\s+(of|rs|inr|₹)|\bpay(ment)?\s+(of\s+)?(rs\.?|inr|₹)\s*\d|\b(fee|fees|charges?)\s*[:\-–]?\s*(rs\.?|inr|₹)\s*\d|(rs\.?|inr|₹)\s*\d[\d,]*\s*(\/-)?\s*(registration|deposit|fee|fees|charges)\b/i;
+const CUR = String.raw`(?:rs\.?|inr|₹)`;
+const PURPOSE = String.raw`(?:registration|processing|training|joining|security|refundable|caution|enrol+ment|placement|consultancy|service|kit|uniform|id\s*card|material|course|application|admission|verification|documentation|booking|slot|interview|form|laptop)`;
+// Each line is one way a post asks for money. Salary lines ("pay 15000 per month", "CTC 3 LPA") must not match.
+const FEE = new RegExp(
+  [
+    String.raw`\b${PURPOSE}\s+(?:fee|fees|charge|charges|amount|deposit|money)\b`,
+    String.raw`\b(?:security\s+)?deposit\s+(?:of|rs|inr|₹)`,
+    String.raw`\bpay(?:ment)?\s+(?:of\s+)?${CUR}\s*\d`,
+    String.raw`\bpay\s+\d{2,5}\b(?!\s*(?:lpa|k\b|per\b|\/|pm\b|p\.m|a month|monthly))`,
+    String.raw`\bpay(?:ment)?\s+(?:via|through|by|using|on|to)\s+(?:upi|gpay|google\s*pay|phonepe|paytm|qr)\b`,
+    String.raw`\b(?:fee|fees|charges?)\s*[:\-–]?\s*${CUR}?\s*\d{2,}`,
+    String.raw`${CUR}\s*\d[\d,]*\s*(?:\/-)?\s*(?:registration|deposit|fee|fees|charges)\b`,
+    String.raw`${CUR}\s*\d[\d,]*\s*(?:\/-)?\s*(?:for|towards)\s+(?:the\s+)?${PURPOSE}\b`,
+    String.raw`(?:\bamount\s+of\s+|${CUR}\s*)\d[\d,]*\s*(?:\/-)?\s*(?:is\s+)?(?:to\s+be\s+paid|must\s+be\s+paid|should\s+be\s+paid|payable)\b`,
+    String.raw`\b(?:demand\s+draft|dd)\s+(?:of|for)\s+${CUR}?\s*\d|${CUR}\s*\d[\d,]*\s*(?:\/-)?\s*(?:demand\s+draft|dd)\b`,
+  ].join("|"),
+  "i",
+);
 const NO_FEE = /\b(no|zero|without( any)?|free of|not? (need|required) to pay( any)?|do(es)? not charge( any)?|never pay|don'?t pay( any)?)\s+(registration\s+|processing\s+|joining\s+|any\s+)?(fee|fees|charge|charges|cost|deposit|payment|amount)\b|\bfree of cost\b/gi;
 
 /** True when a post asks candidates for money. "No registration fee" style lines do not count. */
@@ -178,7 +195,10 @@ export function basicExtract(text: string, today: Date): Extracted {
   Object.assign(out, findTimes(labelled(lines, /time|timings?|reporting time|interview time/) ?? flat));
   if (!out.startTime) Object.assign(out, findTimes(flat));
 
-  const venue = labelled(lines, /venue|address|location|place|interview location|walk[- ]?in location/);
+  // A venue on its own line, or inline: "... Venue: Mindspace, Madhapur, Hyderabad. Carry ..."
+  const venue =
+    labelled(lines, /venue|address|location|place|interview location|walk[- ]?in location/) ??
+    (flat.match(/\b(?:venue|address|location)\s*[:\-–]\s*([^\n.]{3,200})/i)?.[1] ? tidy(flat.match(/\b(?:venue|address|location)\s*[:\-–]\s*([^\n.]{3,200})/i)![1]) : undefined);
   if (venue) out.venue = venue.slice(0, 300);
   out.area = findArea(venue ?? "") ?? findArea(flat) ?? undefined;
 
@@ -186,6 +206,12 @@ export function basicExtract(text: string, today: Date): Extracted {
   if (!out.landmark) {
     const m = flat.match(/\b((?:near|opp(?:osite)?\.?|beside|behind|next to|adjacent to)\s+[A-Za-z0-9][\w&.'\- ]{2,60}?)(?=[,.\n]|$)/i);
     if (m) out.landmark = tidy(m[1]);
+  }
+  if (!out.landmark && venue) {
+    // The building or park named before the area: "Mindspace" in "Mindspace, Madhapur, Hyderabad".
+    const first = tidy(venue.split(",")[0] ?? "");
+    const isPlace = (s: string) => areaNames().some((a) => a.toLowerCase() === s.toLowerCase()) || /^(hyderabad|secunderabad|bengaluru|bangalore|chennai|vijayawada|vizag|visakhapatnam|telangana|india)$/i.test(s);
+    if (first.length > 2 && venue.includes(",") && !isPlace(first)) out.landmark = first;
   }
 
   const stated = labelled(lines, /skills?|skills? required|required skills?|key skills?|requirements?/);

@@ -194,7 +194,7 @@ function TemplateTab({ resume, onEdit }: { resume: Resume; onEdit: () => void })
           {resume.name || "Your Name"}
         </Txt>
         {resume.headline ? <Txt size={13.500} color={C.body}>{resume.headline}</Txt> : null}
-        <Txt size={12.500} color={C.mute}>
+        <Txt size={13} color={C.mute}>
           {[resume.phone, resume.email, resume.city].filter(Boolean).join(" | ")}
         </Txt>
         {resume.summary ? <Block title="Summary" lines={[resume.summary]} /> : null}
@@ -212,7 +212,7 @@ function TemplateTab({ resume, onEdit }: { resume: Resume; onEdit: () => void })
 function Block({ title, lines }: { title: string; lines: string[] }) {
   return (
     <View style={{ marginTop: 8 }}>
-      <Txt size={11.500} weight="bold" color={C.body} style={{ letterSpacing: 1.200, textTransform: "uppercase", borderBottomWidth: 1, borderBottomColor: C.line, paddingBottom: 2, marginBottom: 4 }}>
+      <Txt size={13} weight="bold" color={C.body} style={{ letterSpacing: 1.200, textTransform: "uppercase", borderBottomWidth: 1, borderBottomColor: C.line, paddingBottom: 2, marginBottom: 4 }}>
         {title}
       </Txt>
       {lines.filter(Boolean).map((l, i) => (
@@ -291,7 +291,7 @@ function PackTab({ resume, onEdit }: { resume: Resume; onEdit: () => void }) {
             <Txt size={15} weight="bold">
               Merged Print-Ready PDF ({pages} {pages === 1 ? "Page" : "Pages"})
             </Txt>
-            <Txt size={12.500} color={C.body}>
+            <Txt size={13} color={C.body}>
               Three files become one print-ready PDF.
             </Txt>
           </View>
@@ -300,10 +300,10 @@ function PackTab({ resume, onEdit }: { resume: Resume; onEdit: () => void }) {
           {slots.map((s) => (
             <Pressable key={s.key} accessibilityRole="button" accessibilityLabel={`${s.title}: ${s.sub}`} onPress={() => (s.key === "resume" ? onEdit() : void pick(s.key))} style={{ flex: 1, gap: 5, opacity: s.filled ? 1 : 0.62 }}>
               <View style={{ aspectRatio: 1, borderRadius: 12, overflow: "hidden", alignItems: "center", justifyContent: "center" }}>{s.uri ? <Image source={{ uri: s.uri }} style={{ width: "100%", height: "100%" }} /> : <DocThumb kind={s.key} size={96} />}</View>
-              <Txt size={12} weight="semibold">
+              <Txt size={13} weight="semibold">
                 {s.title}
               </Txt>
-              <Txt size={12} color={C.body}>
+              <Txt size={13} color={C.body}>
                 {s.sub}
               </Txt>
             </Pressable>
@@ -316,7 +316,7 @@ function PackTab({ resume, onEdit }: { resume: Resume; onEdit: () => void }) {
         ) : null}
         {busy ? <ActivityIndicator color={C.action} /> : <Btn label="Generate Print Pack PDF" trailing="arrow" disabled={!hasResume} onPress={() => void build()} />}
       </View>
-      <DataNote where="device">Your resume, ID and photo are merged on this phone. They are never uploaded, no AI reads them, and the ID photo is not kept after you close the app.</DataNote>
+      <DataNote where="device">Your resume, ID and photo are merged on this phone. They are never uploaded, no AI reads them, and the ID photo is not kept after you close the app. For Aadhaar, use the masked version that shows only the last 4 digits.</DataNote>
 
       <SectionTitle>{`Nearest ₹${PRINT_MAX_RATE}/Page Print Shop`}</SectionTitle>
       {shop ? (
@@ -337,7 +337,7 @@ function PackTab({ resume, onEdit }: { resume: Resume; onEdit: () => void }) {
                 </Txt>
               </Pressable>
             </View>
-            <Txt size={12} color={C.mute}>
+            <Txt size={13} color={C.mute}>
               Sample listing: call ahead to confirm hours.
             </Txt>
           </View>

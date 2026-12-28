@@ -75,7 +75,7 @@ export function ProfileSettings() {
           <ul className="mt-1 list-disc pl-5 text-slate-600">
             <li>Reading your resume PDF to fill the form</li>
             <li>Print Pack: merging resume, ID and photo into one PDF</li>
-            <li>Offline Gate Pass, checklist and calendar alarms</li>
+            <li>Offline Drive Card, checklist and calendar alarms</li>
             <li>Built-in ATS checks, the fee check, fares and your day plan</li>
           </ul>
         </div>

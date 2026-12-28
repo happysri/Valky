@@ -11,6 +11,7 @@ import { timeWindow } from "@/lib/format";
 import { clockTime, freshCheckIn } from "@/lib/gate";
 import { AUTO_RATE, BIKE_RATE, autoFare, bikeFare, bookRideUrl, formatKm, formatMinutes, mapsPlaceUrl, metroFare, roadKm, travelMinutes } from "@/lib/geo";
 import { EMPTY_IDS, KEYS, toggle, useHydrated, useStored } from "@/lib/hooks";
+import { HELD_NOTE } from "@/lib/reports";
 import { arrivalByKey } from "@/lib/hubs";
 import { useT } from "@/lib/i18n";
 import { isMultiDay, megaLabel } from "@/lib/multiday";
@@ -237,6 +238,11 @@ function DetailsTab({ walkin: w, saved, onReminders }: { walkin: Walkin; saved: 
 
   return (
     <>
+      {w.underReview && (
+        <p role="status" data-testid="under-review" className="mb-3 rounded-2xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+          {HELD_NOTE}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-1.5">
         <VerifyBadge verified={w.verified} source={w.source} />
         <MegaPill walkin={w} />
@@ -272,7 +278,7 @@ function DetailsTab({ walkin: w, saved, onReminders }: { walkin: Walkin; saved: 
               setPassOpen(true);
             }}
           >
-            {pass ? "View Offline Gate Pass" : "Save Offline Gate Pass"}
+            {pass ? "View Offline Drive Card" : "Save Offline Drive Card"}
           </RowButton>
           <RowButton icon="clock" hint="Company line, your intro, 3 keywords and the pay range on one screen." onClick={() => setGateView(true)}>
             60-Sec Gate View
@@ -293,7 +299,11 @@ function DetailsTab({ walkin: w, saved, onReminders }: { walkin: Walkin; saved: 
         <button
           type="button"
           aria-pressed={reported.includes(w.id)}
-          onClick={() => setReported((r) => toggle(r, w.id))}
+          onClick={() => {
+            // Also tell Valky when signed in; three reports hold the listing back until it is reviewed.
+            if (!reported.includes(w.id)) void fetch("/api/report", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ drive: w.id, reason: "asked_fee" }) }).catch(() => {});
+            setReported((r) => toggle(r, w.id));
+          }}
           className={`inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold ${reported.includes(w.id) ? "text-red-700" : "text-slate-600 hover:text-ink"}`}
         >
           <Icon name="flag" className="size-4" />

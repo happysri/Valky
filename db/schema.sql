@@ -316,3 +316,33 @@ CREATE TABLE IF NOT EXISTS otp_codes (
 
 -- Set the first time the number's owner signs in with a code.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_verified_at timestamptz;
+
+-- ---------------------------------------------------------------------------
+-- Reports against a listing. The reason is one of a fixed set (no free text, so a report
+-- cannot carry a defamatory sentence). One row per user per drive. A drive is held back
+-- from the public feed while 3 distinct users have reported it since the last admin
+-- review; the admin then dismisses the reports or removes the listing.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS drive_reports (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  walkin_key  text NOT NULL CHECK (walkin_key ~ '^[A-Za-z0-9_-]{1,64}$'),
+  reason      text NOT NULL CHECK (reason IN ('asked_fee', 'wrong_venue', 'not_happening', 'not_company')),
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, walkin_key)
+);
+CREATE INDEX IF NOT EXISTS drive_reports_key_idx ON drive_reports (walkin_key, created_at DESC);
+
+-- The admin's last decision on a reported listing. 'dismissed': earlier reports no longer
+-- count. 'removed': the listing stays out of the feed.
+CREATE TABLE IF NOT EXISTS drive_report_reviews (
+  walkin_key  text PRIMARY KEY CHECK (walkin_key ~ '^[A-Za-z0-9_-]{1,64}$'),
+  decision    text NOT NULL CHECK (decision IN ('dismissed', 'removed')),
+  decided_at  timestamptz NOT NULL DEFAULT now()
+);
+
+-- How the admin checked a drive before approving it (see lib/verify.ts). Shown to students
+-- beside the verified date. NULL on drives approved before this column existed.
+ALTER TABLE walkins ADD COLUMN IF NOT EXISTS verify_method text;
+ALTER TABLE walkins DROP CONSTRAINT IF EXISTS walkins_verify_method_check;
+ALTER TABLE walkins ADD CONSTRAINT walkins_verify_method_check CHECK (verify_method IS NULL OR verify_method IN ('careers_page', 'hr_call', 'company_email', 'at_venue'));

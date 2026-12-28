@@ -63,3 +63,13 @@ export const FOOD_MAX_PRICE = 80;
 
 /** The spec's 7:30 AM checklist. */
 export const MORNING_CHECKLIST = ["2 Resume Copies", "Aadhaar Photo ID", "2 Passport Photos", "Formal Attire & Shoes"];
+/** What the four fixed items already cover, so "Printed resume" is not listed twice. */
+const COVERED = /resume|\bcv\b|photo\s*id|government|aadhaar|\bpan\b|passport|photo/i;
+/**
+ * The checklist for one drive: the four everyday items, then anything else this drive
+ * asks candidates to carry (marksheets, certificates), so "100% ready" means ready for it.
+ */
+export function checklistFor(documents: string[] | undefined): string[] {
+  const extras = (documents ?? []).map((d) => d.trim()).filter((d) => d && !COVERED.test(d));
+  return [...MORNING_CHECKLIST, ...extras.filter((d, i) => extras.indexOf(d) === i)].slice(0, 10);
+}

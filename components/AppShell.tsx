@@ -41,7 +41,7 @@ const SCREENS: [prefix: string, title: string, parent: string, note: string, tab
   ["/nearby", "Print & Food", "/", "₹2/page prints, meals under ₹80", "/"],
   ["/resume", "Resume Studio", "/", "Print-ready bundle", "/"],
   ["/prep", "Pocket Coach", "/", "Practice before you go", "/"],
-  ["/gatepass", "Offline Gate Pass", "/", "Battery Saver Active", "/plan"],
+  ["/gatepass", "Offline Drive Card", "/", "Battery Saver Active", "/plan"],
   ["/analyze", "Paste Drive", "/", "Convert any forward into a route & plan", "/"],
   ["/refer", "Refer & Earn", "/profile", "Get Free Resume Prints & Passes", "/"],
   ["/interview", "Mock Interview", "/prep", "Practice out loud", "/"],

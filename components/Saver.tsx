@@ -29,7 +29,7 @@ function metroRoute(from: Point | null, w: Walkin) {
 
 /**
  * Low-battery survival view: no blur, no shadows, no animation, no network polling,
- * white on black. Shows only what gets the candidate through the gate: the gate pass,
+ * white on black. Shows only what gets the candidate through the gate: the drive card,
  * the Metro route and the nearest print shops. Everything here is read from the phone.
  */
 export function SaverView({ saver }: { saver: ReturnType<typeof useSaver> }) {
@@ -54,7 +54,7 @@ export function SaverView({ saver }: { saver: ReturnType<typeof useSaver> }) {
           <div>
             <h1 className="text-xl font-bold">Battery Saver</h1>
             <p className="text-sm text-white/80">
-              {saver.level !== null ? `Battery ${saver.level}%. ` : ""}Only your gate pass, {transitName()} route and print shops.
+              {saver.level !== null ? `Battery ${saver.level}%. ` : ""}Only your drive card, {transitName()} route and print shops.
             </p>
           </div>
           <button type="button" onClick={saver.toggle} className="min-h-11 shrink-0 rounded-xl border-2 border-white px-4 text-sm font-bold">
@@ -63,7 +63,7 @@ export function SaverView({ saver }: { saver: ReturnType<typeof useSaver> }) {
         </header>
 
         {!hydrated ? null : stops.length === 0 && otherPasses.length === 0 ? (
-          <p className={`${card} mt-4 text-[15px]`}>No drives in your Day Plan and no saved gate passes. Exit battery saver to add one.</p>
+          <p className={`${card} mt-4 text-[15px]`}>No drives in your Day Plan and no saved drive cards. Exit battery saver to add one.</p>
         ) : (
           <ol className="mt-4 grid gap-4">
             {stops.map((w, i) => {
@@ -77,7 +77,7 @@ export function SaverView({ saver }: { saver: ReturnType<typeof useSaver> }) {
               return (
                 <li key={w.id} className={card}>
                   <p className={label}>
-                    Stop {i + 1} · {relativeDay(w.dayOffset)} · Gate pass
+                    Stop {i + 1} · {relativeDay(w.dayOffset)} · Drive card
                   </p>
                   <h2 className="mt-1 text-lg font-bold leading-snug">{w.company}</h2>
                   <p className="text-[15px] text-white/85">{w.role}</p>
@@ -130,7 +130,7 @@ export function SaverView({ saver }: { saver: ReturnType<typeof useSaver> }) {
             })}
             {otherPasses.map((p) => (
               <li key={p.id} className={card}>
-                <p className={label}>Saved gate pass · {p.date}</p>
+                <p className={label}>Saved drive card · {p.date}</p>
                 <h2 className="mt-1 text-lg font-bold leading-snug">{p.company}</h2>
                 <p className="text-[15px] text-white/85">
                   {time12(p.start)} to {time12(p.end)} · Ref {p.ref} · Ask for {p.hr}

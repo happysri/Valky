@@ -91,13 +91,13 @@ export type ApproveResult = { ok: true; credited: boolean } | { ok: false; reaso
  *
  * A community-pasted drive pays its contributor +1 credit here, once, within the daily cap.
  */
-export async function approveDrive(db: Db, id: string, gateCutoff: string | null): Promise<ApproveResult> {
+export async function approveDrive(db: Db, id: string, gateCutoff: string | null, method: string): Promise<ApproveResult> {
   const { rows } = await db.query(
     `WITH up AS (
        UPDATE walkins
        SET status = 'approved', verified = true, source_type = COALESCE(source_type, 'drive'),
            verified_at = now(), reviewed_at = now(), updated_at = now(), review_note = NULL,
-           gate_cutoff = COALESCE($2::time, gate_cutoff, end_time)
+           gate_cutoff = COALESCE($2::time, gate_cutoff, end_time), verify_method = $4
        WHERE id = $1 AND status IN ('pending', 'approved') AND NOT fee_flag
        RETURNING id
      ), paid AS (
@@ -114,7 +114,7 @@ export async function approveDrive(db: Db, id: string, gateCutoff: string | null
      )
      SELECT (SELECT count(*) FROM up)::int AS n, (SELECT count(*) FROM credit)::int AS credited,
             (SELECT fee_flag FROM walkins WHERE id = $1) AS fee`,
-    [id, gateCutoff, DAILY_REWARD_CAP],
+    [id, gateCutoff, DAILY_REWARD_CAP, method],
   );
   const row = rows[0] as Row;
   if (Number(row.n) === 1) return { ok: true, credited: Number(row.credited) > 0 };

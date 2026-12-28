@@ -1,6 +1,6 @@
 # Valky mobile app
 
-The native (Android / iOS) Valky app, built with Expo and React Native. It sits beside the web app and shares its planning logic from `../lib` (fares, day scheduler, fee check, gate pass), so both give the same answers.
+The native (Android / iOS) Valky app, built with Expo and React Native. It sits beside the web app and shares its planning logic from `../lib` (fares, day scheduler, fee check, drive card), so both give the same answers.
 
 ## Run it on your phone
 
@@ -43,7 +43,7 @@ EXPO_PUBLIC_API_URL=http://192.168.1.9:3005
 
 Use the computer's Wi-Fi address, not `localhost` (the phone cannot reach `localhost`). Restart `npx expo start` after changing it.
 
-Without a server the app still works: sample walk-ins, day plan, fares, gate pass, resume and Print Pack all run on the phone. The server adds the live approved feed, sign-in, referral codes and the AI reader for pasted posts.
+Without a server the app still works: sample walk-ins, day plan, fares, drive card, resume and Print Pack all run on the phone. The server adds the live approved feed, sign-in, referral codes and the AI reader for pasted posts.
 
 ## Checks
 

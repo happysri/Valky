@@ -1,6 +1,6 @@
 /**
  * Talks to the same Valky server as the web app. Everything in the app works without it
- * (sample listings, the built-in post reader, fares, the gate pass); the server adds the
+ * (sample listings, the built-in post reader, fares, the drive card); the server adds the
  * approved live feed, accounts, credits and the AI reader.
  */
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/+$/, "");

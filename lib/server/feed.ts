@@ -18,7 +18,7 @@ export async function loadFeed(db: Db): Promise<FeedDrive[]> {
     `SELECT id, company, role, city, area, landmark, venue, lat, lng,
             to_char(drive_date, 'YYYY-MM-DD') AS day,
             COALESCE(end_date - drive_date, 0) + 1 AS days,
-            start_time, end_time, eligibility, salary, skills, role_type, source_type, ingest_source, verified_at, gate_cutoff
+            start_time, end_time, eligibility, salary, skills, role_type, source_type, ingest_source, verified_at, gate_cutoff, verify_method
      FROM walkins
      WHERE status = 'approved' AND NOT fee_flag AND verified_at IS NOT NULL
        AND COALESCE(end_date, drive_date) >= (now() AT TIME ZONE 'Asia/Kolkata')::date
@@ -48,6 +48,7 @@ export async function loadFeed(db: Db): Promise<FeedDrive[]> {
     community: r.ingest_source === "community",
     verifiedAt: new Date(r.verified_at as string).toISOString(),
     gateCutoff: hhmm(r.gate_cutoff),
+    verifyMethod: (r.verify_method as string | null) ?? null,
   }));
 }
 

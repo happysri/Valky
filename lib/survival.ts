@@ -35,7 +35,7 @@ export function cooldownFor(w: Pick<Walkin, "id" | "company">, history: Attended
 export const FLAG_THRESHOLD = 2;
 export const reportCount = (w: Pick<Walkin, "id" | "reports">, mine: string[]) => w.reports + (mine.includes(w.id) ? 1 : 0);
 
-/* ---------- Gate pass ---------- */
+/* ---------- Drive card ---------- */
 
 export function makeGatePass(w: Walkin, now: Date): GatePass {
   const day = new Date(now);

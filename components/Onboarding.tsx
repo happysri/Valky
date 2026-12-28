@@ -184,7 +184,7 @@ export function Onboarding() {
 
             {step === "guide" && (
               <div data-testid="ob-guide">
-                <h1 className="text-2xl font-extrabold tracking-tight">How Valky Gets You Selected</h1>
+                <h1 className="text-2xl font-extrabold tracking-tight">How Valky Gets You There Prepared</h1>
                 <p className="mb-4 mt-1 text-sm text-slate-600">Four steps, from a forwarded message to the gate.</p>
                 <GuideCards onDone={finish} doneLabel="Start Planning My Day →" onSkip={finish} />
               </div>

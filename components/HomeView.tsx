@@ -15,7 +15,7 @@ export const ACTIONS: { href: string; label: string; icon: DuoIconName }[] = [
   { href: "/walkins", label: "Walk-ins", icon: "find" },
   { href: "/route", label: "Route & Fares", icon: "route" },
   { href: "/resume", label: "Resume & Print Pack", icon: "resume" },
-  { href: "/gatepass", label: "Offline Gate Pass", icon: "pass" },
+  { href: "/gatepass", label: "Offline Drive Card", icon: "pass" },
 ];
 
 export function HomeView() {
@@ -34,7 +34,7 @@ export function HomeView() {
     "/walkins": verified > 0 ? { text: `${verified} Verified • ₹0 Fee`, good: true } : { text: "Zero-Fee drives today", good: true },
     "/route": adv ? { text: adv.save > 0 ? `Metro ₹${adv.transit} • Save ₹${adv.save}` : `Metro ₹${adv.transit}` } : { text: "Cheapest way to your drives" },
     "/resume": { text: "ATS Fix + ₹2/pg Shop" },
-    "/gatepass": pass ? { text: `ID: ${pass.ref} • Ready` } : { text: "Works without internet" },
+    "/gatepass": pass ? { text: `Ref: ${pass.ref} • Ready` } : { text: "Works without internet" },
   };
 
   return (

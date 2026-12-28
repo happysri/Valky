@@ -81,6 +81,13 @@ export async function saveState(
 export async function deleteUser(db: Db, id: string) {
   // The daily AI allowance is keyed by text, not a foreign key, so it is removed by hand.
   await db.query("DELETE FROM ai_usage WHERE subject = $1", [`u:${id}`]);
+  // Sign-in codes are keyed by mobile number, not by account, so the number would otherwise stay behind.
+  await db.query(
+    `DELETE FROM otp_codes WHERE phone IN (
+       SELECT phone FROM users WHERE id = $1 AND phone IS NOT NULL
+       UNION SELECT '+' || split_part(email, '@', 1) FROM users WHERE id = $1 AND email LIKE '%@phone.valky.invalid')`,
+    [id],
+  );
   await db.query("DELETE FROM users WHERE id = $1", [id]);
 }
 

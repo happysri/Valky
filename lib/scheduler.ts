@@ -12,7 +12,7 @@ import type { AttendedHistory, Walkin } from "./types";
  */
 
 /** Be at the gate this long before the reporting time. */
-export const EARLY_MIN = 20;
+export const EARLY_MIN = 30;
 /** Time to get dressed, pack and print-check before leaving. */
 export const READY_MIN = 40;
 /** A typical walk-in takes about this long from token to the last round of the day. */
@@ -187,7 +187,9 @@ export function buildDayPlan(drives: Walkin[], origin: Point | null, opts: { ori
     const d = roadKm(last, origin);
     km += d;
     fare += metroFare(d);
-    items.push({ min: done + (items[items.length - 1].kind === "meal" ? 30 : 0), kind: "home", title: `Head back to ${from}`, detail: `${opts.transit} ≈ ₹${metroFare(d)} · mark each drive Attended in My Day`, href: "/plan" });
+    // Rounds often run to the end of the drive window, so the return is never shown earlier than that.
+    const back = Math.max(done + (items[items.length - 1].kind === "meal" ? 30 : 0), toMin(last.end));
+    items.push({ min: back, kind: "home", title: `Head back to ${from}`, detail: `Time depends on your rounds · ${opts.transit} ≈ ₹${metroFare(d)} · mark each drive Attended in My Day`, href: "/plan" });
   }
 
   items.sort((a, b) => a.min - b.min);

@@ -11,14 +11,20 @@ import type { Walkin } from "@core/types";
 import { api } from "./api";
 import { useStore } from "./store";
 
+/**
+ * The built-in listings are fictional samples for demos and tests. A live build sets
+ * EXPO_PUBLIC_SAMPLE_LISTINGS=off so students only ever see drives the admin approved.
+ */
+const SAMPLES: Walkin[] = process.env.EXPO_PUBLIC_SAMPLE_LISTINGS === "off" ? [] : WALKINS;
+
 /** Refreshes the approved live feed when the app opens; the last copy is kept for offline use. */
 export function useFeedSync() {
   const { ready, set } = useStore();
   useEffect(() => {
     if (!ready) return;
     let alive = true;
-    void api<{ drives: FeedDrive[] }>("/api/walkins").then((r) => {
-      if (alive && r.ok && Array.isArray(r.data.drives)) set({ feed: r.data.drives });
+    void api<{ drives: FeedDrive[]; held?: string[] }>("/api/walkins").then((r) => {
+      if (alive && r.ok && Array.isArray(r.data.drives)) set({ feed: r.data.drives, held: Array.isArray(r.data.held) ? r.data.held : [] });
     });
     return () => {
       alive = false;
@@ -38,15 +44,17 @@ export function useWalkins(): Walkin[] {
         const live = approved.get(driveKey(e));
         if (!w || !live) return w;
         approved.delete(driveKey(e));
-        return { ...w, verified: true, source: live.source, verifiedAt: live.verifiedAt, ...(live.gateCutoff ? { gateCutoff: live.gateCutoff } : {}), communityAdded: live.community };
+        return { ...w, verified: true, source: live.source, verifiedAt: live.verifiedAt, ...(live.verifyMethod ? { verifyMethod: live.verifyMethod } : {}), ...(live.gateCutoff ? { gateCutoff: live.gateCutoff } : {}), communityAdded: live.community };
       })
       .filter((w): w is Walkin => w !== null);
     const live = [...approved.values()].map((d) => feedToWalkin(d, today)).filter((w): w is Walkin => w !== null);
-    return [...mine, ...live, ...WALKINS]
+    // A listing held back after reports disappears, unless the student already saved it: then it stays, marked.
+    const listed = [...live, ...SAMPLES].filter((w) => !state.held.includes(w.id) || state.saved.includes(w.id)).map((w) => (state.held.includes(w.id) ? { ...w, underReview: true } : w));
+    return [...mine, ...listed]
       .filter((w) => w.city === "Hyderabad")
       .map((w) => resolveDay(w))
       .filter((w): w is Walkin => w !== null);
-  }, [state.external, state.feed]);
+  }, [state.external, state.feed, state.held, state.saved]);
 }
 
 export type Day = { plan: DayPlan | null; mode: "saved" | "suggested" | "none"; origin: ReturnType<typeof areaPoint>; drives: Walkin[] };

@@ -2,12 +2,14 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { useLeaveAlert } from "@/alerts";
 import { useFeedSync } from "@/data";
 import { StoreProvider, useStore } from "@/store";
 import { C } from "@/theme";
 
 function Sync() {
   useFeedSync();
+  useLeaveAlert();
   return null;
 }
 

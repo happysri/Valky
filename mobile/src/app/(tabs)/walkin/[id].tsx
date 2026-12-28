@@ -1,16 +1,19 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
 import { Linking, View } from "react-native";
 import { areaPoint } from "@core/areas";
 import { relativeDay, timeWindow } from "@core/format";
 import { formatKm, mapsPlaceUrl, metroFare, roadKm } from "@core/geo";
 import { nearestMetro } from "@core/hubs";
+import { HELD_NOTE, REPORT_REASONS, type ReportReason } from "@core/reports";
 import { makeGatePass } from "@core/survival";
+import { api, hasServer } from "@/api";
 import { rideAuto, rideBike } from "@/fares";
 import { useWalkins } from "@/data";
 import { Empty, Monogram, VerifiedStamp, useToggleSaved } from "@/parts";
 import { useStore } from "@/store";
 import { C } from "@/theme";
-import { Btn, Card, Icon, Pill, Screen, Txt } from "@/ui";
+import { Btn, Card, Chip, Icon, Pill, Screen, Txt } from "@/ui";
 
 export default function WalkinDetail() {
   const router = useRouter();
@@ -37,6 +40,14 @@ export default function WalkinDetail() {
 
   return (
     <Screen title={w.company} subtitle={`${relativeDay(w.dayOffset)} · ${timeWindow(w)}`} footer={<Btn kind={saved ? "ghost" : "primary"} icon={saved ? "check" : "plus"} label={saved ? "In My Day · tap to remove" : "Add to My Day"} onPress={() => toggle(w.id)} />}>
+      {w.underReview ? (
+        <Card tone="amber" style={{ flexDirection: "row", gap: 10 }}>
+          <Icon name="warn" color={C.amberInk} />
+          <Txt size={13.500} color={C.body} style={{ flex: 1 }}>
+            {HELD_NOTE}
+          </Txt>
+        </Card>
+      ) : null}
       <Card style={{ gap: 10 }}>
         <View style={{ flexDirection: "row", gap: 12 }}>
           <Monogram name={w.company} size={50} />
@@ -72,7 +83,7 @@ export default function WalkinDetail() {
               ["Auto", rideAuto(km)],
             ].map(([name, fare], i) => (
               <View key={name} style={{ flex: 1, alignItems: "center", padding: 10, borderRadius: 12, backgroundColor: i === 0 ? C.verifiedSoft : C.mist }}>
-                <Txt size={12.500} color={C.body}>
+                <Txt size={13} color={C.body}>
                   {name}
                 </Txt>
                 <Txt size={17} weight="heavy" color={i === 0 ? C.verifiedInk : C.ink}>
@@ -81,7 +92,7 @@ export default function WalkinDetail() {
               </View>
             ))}
           </View>
-          <Txt size={12} color={C.mute}>
+          <Txt size={13} color={C.mute}>
             One-way estimates. Actual fares vary.
           </Txt>
         </Card>
@@ -103,17 +114,79 @@ export default function WalkinDetail() {
       </Card>
 
       <View style={{ flexDirection: "row", gap: 10 }}>
-        <Btn small kind="accent" icon="ticket" label="Gate Pass" onPress={pass} style={{ flex: 1 }} />
+        <Btn small kind="accent" icon="ticket" label="Drive Card" onPress={pass} style={{ flex: 1 }} />
         <Btn small kind="ghost" icon="navigate" label="Open in Maps" onPress={() => void Linking.openURL(mapsPlaceUrl(w))} style={{ flex: 1 }} />
       </View>
+
+      <Report id={w.id} />
     </Screen>
+  );
+}
+
+/** Report a problem with this listing: one fixed reason, no free text. */
+function Report({ id }: { id: string }) {
+  const { state, set } = useStore();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState<ReportReason | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const sent = REPORT_REASONS.find((r) => r.key === state.reported[id]);
+
+  const send = async () => {
+    if (!reason) return;
+    setBusy(true);
+    setError(null);
+    const r = await api<{ ok: boolean }>("/api/report", { method: "POST", body: { drive: id, reason } });
+    setBusy(false);
+    if (!r.ok) return setError(r.status === 401 ? "Sign in from Profile to send a report." : r.message);
+    set({ reported: { ...state.reported, [id]: reason } });
+    setOpen(false);
+  };
+
+  if (sent && !open) {
+    return (
+      <Card style={{ gap: 4 }}>
+        <Txt size={14} weight="bold">
+          You reported this drive
+        </Txt>
+        <Txt size={13} color={C.body}>
+          Reason: {sent.label}. Valky reviews a listing once three students report it. Your name is not shown to anyone.
+        </Txt>
+        <Btn small kind="ghost" label="Change reason" onPress={() => { setReason(sent.key); setOpen(true); }} />
+      </Card>
+    );
+  }
+  if (!open) return <Btn small kind="ghost" icon="warn" label="Report this drive" onPress={() => setOpen(true)} />;
+  return (
+    <Card style={{ gap: 10 }}>
+      <Txt size={15} weight="bold">
+        What is wrong with this drive?
+      </Txt>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {REPORT_REASONS.map((r) => (
+          <Chip key={r.key} label={r.label} active={reason === r.key} onPress={() => setReason(r.key)} />
+        ))}
+      </View>
+      <Txt size={13} color={C.mute}>
+        {state.user || !hasServer ? "Valky reviews a listing once three students report it. Your name is not shown to anyone." : "You need to be signed in to report, so one person counts once."}
+      </Txt>
+      {error ? (
+        <Txt size={13} weight="semibold" color={C.red}>
+          {error}
+        </Txt>
+      ) : null}
+      <View style={{ flexDirection: "row", gap: 10 }}>
+        <Btn small kind="ghost" label="Cancel" onPress={() => { setOpen(false); setError(null); }} style={{ flex: 1 }} />
+        <Btn small kind="danger" label={busy ? "Sending…" : "Send report"} disabled={!reason || busy} onPress={() => void send()} style={{ flex: 1 }} />
+      </View>
+    </Card>
   );
 }
 
 function Info({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ gap: 2 }}>
-      <Txt size={12.500} weight="semibold" color={C.mute}>
+      <Txt size={13} weight="semibold" color={C.mute}>
         {label}
       </Txt>
       <Txt size={14.500}>{value}</Txt>

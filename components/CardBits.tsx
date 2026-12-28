@@ -1,5 +1,6 @@
 "use client";
 
+import { verifyLabel } from "@/lib/verify";
 import type { ReactNode } from "react";
 import { calendarDay, relativeDay, time12, timeWindow } from "@/lib/format";
 import { areaPoint } from "@/lib/areas";
@@ -64,7 +65,7 @@ export function VerifyBadge({ verified, source }: { verified: boolean; source?: 
  * For a drive the admin approved: when it was last confirmed, and the last entry time.
  * "Today" is only claimed when the confirmation really was today; otherwise the date shows.
  */
-export function VerifiedStamp({ walkin: w, className = "" }: { walkin: Pick<Walkin, "verifiedAt" | "gateCutoff">; className?: string }) {
+export function VerifiedStamp({ walkin: w, className = "" }: { walkin: Pick<Walkin, "verifiedAt" | "gateCutoff" | "verifyMethod">; className?: string }) {
   if (!w.verifiedAt) return null;
   const at = new Date(w.verifiedAt);
   const time = time12(`${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`);
@@ -75,6 +76,11 @@ export function VerifiedStamp({ walkin: w, className = "" }: { walkin: Pick<Walk
         <Icon name="shield" className="size-3.5" />
         <span data-testid="verified-today">{today ? "Verified Today" : `Verified ${at.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`} • {time}</span>
       </Pill>
+      {verifyLabel(w.verifyMethod) && (
+        <Pill className="bg-slate-100 text-slate-700">
+          <span data-testid="verify-method">{`Checked by: ${verifyLabel(w.verifyMethod)}`}</span>
+        </Pill>
+      )}
       {w.gateCutoff && (
         <Pill className="num bg-amber-50 text-amber-800">
           <Icon name="clock" className="size-3.5" />

@@ -12,7 +12,7 @@ const TABS: { path: string; title: string; icon: IconName }[] = [
 ];
 
 /** Tools opened from a tab keep that tab lit, so the bar is on every screen. */
-const PARENT: Record<string, string> = { paste: "/", refer: "/", resume: "/", nearby: "/", route: "/walkins", walkin: "/walkins", gatepass: "/plan" };
+const PARENT: Record<string, string> = { paste: "/", refer: "/", resume: "/", nearby: "/", route: "/plan", walkin: "/walkins", gatepass: "/plan" };
 
 function TabBar() {
   const router = useRouter();
@@ -27,7 +27,7 @@ function TabBar() {
         return (
           <Pressable key={t.path} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t.title} onPress={() => router.navigate(t.path)} style={{ flex: 1, alignItems: "center", gap: 3, minHeight: 48, justifyContent: "center" }}>
             <Icon name={t.icon} color={on ? C.royal : C.mute} fill={on && t.icon === "home"} size={23} />
-            <Txt size={12} weight={on ? "bold" : "semibold"} color={on ? C.royal : C.mute}>
+            <Txt size={13} weight={on ? "bold" : "semibold"} color={on ? C.royal : C.mute}>
               {t.title}
             </Txt>
           </Pressable>

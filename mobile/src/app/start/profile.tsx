@@ -10,7 +10,7 @@ import { useStore } from "@/store";
 import { C } from "@/theme";
 import { Btn, Chip, Pill, Txt, styles } from "@/ui";
 
-/** Step 3: three details that make fares, drive picks and the gate pass personal. All can be changed later in Profile. */
+/** Step 3: three details that make fares, drive picks and the drive card personal. All can be changed later in Profile. */
 export default function Setup() {
   const router = useRouter();
   const { state, set } = useStore();
@@ -45,7 +45,7 @@ export default function Setup() {
       }
     >
       {state.user ? <Pill label="Mobile number verified" icon="check" /> : null}
-      <FlowTitle title="Quick setup" body="Three details so fares, drive picks and your gate pass fit you. You can change them any time in Profile." />
+      <FlowTitle title="Quick setup" body="Three details so fares, drive picks and your drive card fit you. You can change them any time in Profile." />
 
       <View style={{ gap: 8 }}>
         <Txt size={13.500} weight="semibold" color={C.body}>

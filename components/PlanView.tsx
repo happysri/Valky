@@ -81,7 +81,7 @@ export function PlanView() {
         <Schedule day={day} />
         {stops[0] && (
           <Link href={`/gatepass?drive=${stops[0].id}`} data-testid="open-gatepass" className={`${btnPrimary} sticky bottom-[5.75rem] z-10 w-full ring-[10px] ring-mist`}>
-            Open Offline Gate Pass →
+            Open Offline Drive Card →
           </Link>
         )}
 

@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/server/auth";
 import { db } from "@/lib/server/db";
 import { forgetListedDrives } from "@/lib/server/feed";
 import { fail, readJson } from "@/lib/server/http";
+import { VERIFY_KEYS } from "@/lib/verify";
 import { QUEUE_STATUSES, approveDrive, clearFeeFlag, listQueue, rejectDrive, setGateCutoff } from "@/lib/server/queue";
 
 export const runtime = "nodejs";
@@ -14,6 +15,8 @@ const Body = z.object({
   action: z.enum(["approve", "reject", "cutoff", "clear_fee"]),
   /** For approve and cutoff. null on cutoff clears it. */
   gateCutoff: time.nullable().optional(),
+  /** For approve: how the drive was checked. Required, so nothing is marked Verified without a stated means. */
+  method: z.enum(VERIFY_KEYS).optional(),
 });
 
 /** Admin only: the moderation queue for one state, with a count per state. */
@@ -41,12 +44,13 @@ export async function POST(request: Request) {
   if (user instanceof Response) return user;
   const body = Body.safeParse(await readJson(request));
   if (!body.success) return fail(400, "bad_request", "Unknown drive or action.");
-  const { id, action, gateCutoff } = body.data;
+  const { id, action, gateCutoff, method } = body.data;
+  if (action === "approve" && !method) return fail(400, "method_required", "Choose how you verified this drive before approving it.");
 
   try {
     forgetListedDrives();
     if (action === "approve") {
-      const result = await approveDrive(db(), id, gateCutoff ?? null);
+      const result = await approveDrive(db(), id, gateCutoff ?? null, method!);
       if (result.ok) return Response.json({ ok: true, credited: result.credited });
       return result.reason === "fee"
         ? fail(409, "fee_flagged", "This drive mentions a fee. Clear the fee flag first if the post does not ask candidates for money.")

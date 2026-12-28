@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { Pressable, View } from "react-native";
 import { dayCost } from "@core/areas";
+import { verifyLabel } from "@core/verify";
 import { relativeDay, time12, timeWindow } from "@core/format";
 import { formatKm } from "@core/geo";
 import { megaLabel } from "@core/multiday";
@@ -23,13 +24,15 @@ export function Monogram({ name, size = 44 }: { name: string; size?: number }) {
 
 /** "Verified Today • 11:02 AM" and "Gate Cutoff: 4:00 PM" for drives the founder approved. */
 export function VerifiedStamp({ w }: { w: Walkin }) {
-  if (!w.verifiedAt) return w.verified ? <Pill label="Verified" icon="check" /> : <Pill label="Not verified by Valky" tone="grey" />;
+  // Built-in listings carry no verification record: they are samples, and say so.
+  if (!w.verifiedAt) return w.verified ? <Pill label="Sample listing" tone="blue" /> : <Pill label="Not verified by Valky" tone="grey" />;
   const at = new Date(w.verifiedAt);
   const today = at.toDateString() === new Date().toDateString();
   const time = at.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }).toUpperCase();
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
       <Pill icon="check" label={`${today ? "Verified Today" : `Verified ${at.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`} • ${time}`} />
+      {verifyLabel(w.verifyMethod) ? <Pill tone="grey" label={`Checked by: ${verifyLabel(w.verifyMethod)}`} /> : null}
       {w.gateCutoff ? <Pill tone="amber" label={`Gate Cutoff: ${time12(w.gateCutoff)}`} /> : null}
     </View>
   );
@@ -73,7 +76,7 @@ export function WalkinCard({ w, origin }: { w: Walkin; origin: { lat: number; ln
         <View style={{ flex: 1 }}>
           {cost ? (
             <Txt size={13} color={C.body}>
-              ≈ {formatKm(cost.km)} · day cost ≈ ₹{cost.total}
+              ≈ {formatKm(cost.km)} · travel there and back ≈ ₹{cost.travel}
             </Txt>
           ) : (
             <Txt size={13} color={C.mute}>

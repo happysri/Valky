@@ -29,7 +29,7 @@ Rules of thumb:
 
 - Short lines. Twelve words is long. One idea per line.
 - English for the things freshers say in English anyway: interview, resume, HR, round,
-  shortlist, package, notice period, gate pass, token.
+  shortlist, package, notice period, drive card, token.
 - Telugu for the feeling: tension, relief, teasing, "ayyo", "arey", "enti idi".
 - The smart friend may speak mostly English with an Indian rhythm; the lead speaks Tenglish.
 - No lecture voice. A friend says "idi try chey", not "it is recommended that candidates".

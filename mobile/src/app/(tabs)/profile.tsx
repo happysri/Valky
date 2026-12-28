@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Switch, TextInput, View } from "react-native";
 import { areaNames } from "@core/areas";
 import { FEATURED_AREAS } from "@core/city";
 import { STREAMS } from "@core/streams";
@@ -93,6 +93,9 @@ export default function Profile() {
             </View>
             <Pill label="Signed in" icon="check" />
           </View>
+          <Txt size={13} color={C.body}>
+            A credit unlocks one premium resume design in the Valky web app. Finding drives, planning your day, the Drive Card and the standard resume PDF are free and stay free.
+          </Txt>
           <Btn
             small
             kind="ghost"
@@ -124,6 +127,21 @@ export default function Profile() {
         </Card>
       )}
 
+      <SectionTitle>Alerts</SectionTitle>
+      <Card style={{ gap: 8 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Txt size={15} weight="bold">
+              Time-to-leave alert
+            </Txt>
+            <Txt size={13} color={C.body}>
+              Rings 15 minutes before your leave-by time when a drive is in My Day. Set on this phone; the phone will ask to allow notifications the first time.
+            </Txt>
+          </View>
+          <Switch accessibilityLabel="Time-to-leave alert" value={state.alerts} onValueChange={(v) => set({ alerts: v })} trackColor={{ true: C.royal, false: "#cbd5e1" }} />
+        </View>
+      </Card>
+
       <SectionTitle>Your data stays yours (DPDP Act 2023)</SectionTitle>
       <Card style={{ gap: 12 }}>
         <View style={{ gap: 4 }}>
@@ -134,7 +152,7 @@ export default function Profile() {
             </Txt>
           </View>
           <Txt size={13.500} color={C.body}>
-            Your resume, the Print Pack (resume, ID and photo), the Offline Gate Pass and QR code, your day plan, fares, the fee check and the built-in ATS checks.
+            Your resume, the Print Pack (resume, ID and photo), the Offline Drive Card and QR code, your day plan, fares, the fee check and the built-in ATS checks.
           </Txt>
         </View>
         <View style={{ gap: 4 }}>
@@ -148,8 +166,11 @@ export default function Profile() {
             Paste Drive: the post or poster you paste goes to Google Gemini to be read. Up to 5 a day.
           </Txt>
         </View>
-        <Txt size={12.500} color={C.mute}>
+        <Txt size={13} color={C.mute}>
           Valky is an independent listing and planning tool. It is not a recruiter or a placement agency, and it never charges candidates to attend a drive. Confirm the date, venue and eligibility with the company before you travel. Fares and distances are estimates.
+        </Txt>
+        <Txt size={13} color={C.body}>
+          Delete My Data removes everything on this phone{state.user ? " and your Valky account: your profile, mobile number, credits, reports and the posts you pasted" : ""}. It cannot be undone. A drive you shared that Valky already approved stays listed, without your name. A post you sent to the cloud AI was read by Google under its own terms, and Valky cannot delete it there.
         </Txt>
         <Btn kind="danger" icon="trash" label={confirm ? (state.user ? "Tap again to delete this phone's data and your account" : "Tap again to delete everything on this phone") : "Delete My Data"} onPress={() => void wipe()} />
       </Card>

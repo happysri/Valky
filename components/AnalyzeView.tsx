@@ -365,7 +365,7 @@ export function AnalyzeView() {
               value={text}
               onChange={(e) => setText(e.target.value.slice(0, 6000))}
               rows={4}
-              placeholder="Walk-in drive at Acme Tech for Junior Java Developer • Dec 24, 10:00 AM • Mindspace, Madhapur, Hyd. Carry 2 resumes."
+              placeholder="Paste the full message here, with the company, role, date, time and venue."
               className={`${inputCls} rounded-xl text-sm`}
             />
           </label>
@@ -454,13 +454,12 @@ function FeeCheck({ text, signedIn }: { text: string; signedIn: boolean }) {
       <div className="card rounded-2xl p-4">
         {pasted ? (
           <>
-            <p className="flex items-center gap-2 text-sm font-bold text-verified-ink">
-              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-verified text-white">
-                <Icon name="check" className="size-3.5" />
-              </span>
-              Zero-Fee Drive • Verified
+            {/* Finding no fee wording is not the same as checking the drive with the company. */}
+            <p className="flex items-center gap-2 text-sm font-bold text-amber-900">
+              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-amber-500 text-xs font-extrabold text-white">!</span>
+              No fee wording found • Not verified
             </p>
-            <p className="mt-1 text-[13px] text-slate-600">No consultancies or fee reported here. Safe to attend • Earn +1 Credit</p>
+            <p className="mt-1 text-[13px] text-slate-600">Valky has not checked this post with the company. Confirm the date and venue with them before you travel.</p>
           </>
         ) : (
           <>

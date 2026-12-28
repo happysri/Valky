@@ -53,7 +53,7 @@ export function useReadiness() {
     { label: "Drives", href: "/walkins", done: picked.length > 0 },
     // A route needs both ends: at least one drive and somewhere to start from.
     { label: "Route", href: "/route", done: picked.length > 0 && origin !== null },
-    { label: "Gate Pass", href: "/gatepass", done: picked.some((w) => passes[w.id]) },
+    { label: "Drive Card", href: "/gatepass", done: picked.some((w) => passes[w.id]) },
   ].map((s) => ({ ...s, done: hydrated && s.done }));
   const doneCount = steps.filter((s) => s.done).length;
   return { steps, doneCount, spend, today, hydrated };

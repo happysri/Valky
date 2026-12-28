@@ -104,7 +104,7 @@ export default function RouteScreen() {
           </View>
           <Fare art={<AutoArt size={44} />} name="Auto" detail={`₹${autoTotal} total • up to 3 riders`} fare={`₹${splitEach(autoTotal, Math.min(people, 3))} each`} />
           <Fare art={<CabArt size={44} />} name="Cab" detail={`₹${cabTotal} total • up to 4 riders`} fare={`₹${splitEach(cabTotal, people)} each`} />
-          <Txt size={12.500} color={C.mute}>
+          <Txt size={13} color={C.mute}>
             For ≈ {formatKm(km)} of road. Estimates without surge; agree the fare before you start.
           </Txt>
         </Card>
@@ -121,7 +121,7 @@ export default function RouteScreen() {
                 {top ? (
                   <View style={{ position: "absolute", top: -11, alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: C.verified, borderRadius: R.pill, paddingHorizontal: 12, paddingVertical: 3 }}>
                     <Icon name="check" size={13} color="#fff" stroke={3} />
-                    <Txt size={12.500} weight="bold" color="#fff">
+                    <Txt size={13} weight="bold" color="#fff">
                       {state.rain ? "Best in rain" : "Cheapest"} • {formatMinutes(o.time)}
                     </Txt>
                   </View>
@@ -167,13 +167,13 @@ export default function RouteScreen() {
           <MascotArt />
           <View style={{ flex: 1, gap: 4 }}>
             <Txt size={16} weight="bold" color={C.amberInk}>
-              Save ₹40 on Surge!
+              Could save about ₹40 on surge
             </Txt>
             <Txt size={13.500} color={C.body}>
               {park.company} is inside an IT park. Walk about {formatKm(Math.min(station.km, 0.400))} from {station.hub.name} to the main gate instead of booking from the gate.
             </Txt>
             <View style={{ alignSelf: "flex-start", backgroundColor: "#fde9a8", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 }}>
-              <Txt size={12} weight="medium" color={C.amberInk}>
+              <Txt size={13} weight="medium" color={C.amberInk}>
                 Avoid high auto fares outside the station
               </Txt>
             </View>
@@ -181,7 +181,7 @@ export default function RouteScreen() {
         </Card>
       ) : null}
 
-      <Txt size={12.500} color={C.mute}>
+      <Txt size={13} color={C.mute}>
         Fares are estimates from straight-line distance × 1.35. Actual fares vary with route, traffic and surge.
       </Txt>
     </Screen>

@@ -7,6 +7,7 @@ import { clock, type PlanItem } from "@core/scheduler";
 import { makeGatePass } from "@core/survival";
 import type { Walkin } from "@core/types";
 import { Badge, StudentArt, badgeColor, type BadgeKind } from "@/art";
+import { LEAVE_WARNING_MIN } from "@/alerts";
 import { useDay } from "@/data";
 import { Empty } from "@/parts";
 import { useStore } from "@/store";
@@ -87,7 +88,12 @@ export default function MyDay() {
       {plan ? (
         <View style={{ paddingHorizontal: 16, paddingVertical: 12, backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.line, gap: 8 }}>
           {day.mode === "suggested" ? <Btn kind="accent" icon="check" label="Use this plan" onPress={usePlan} /> : null}
-          <Btn label="Open Offline Gate Pass" trailing="arrow" onPress={() => openPass(plan.drives[0])} />
+          {day.mode === "saved" && state.alerts && plan.leaveMin !== null ? (
+            <Txt size={13} color={C.body} style={{ textAlign: "center" }}>
+              Time-to-leave alert at {clock(plan.leaveMin - LEAVE_WARNING_MIN)}, if notifications are allowed for Valky. Turn it off in Profile.
+            </Txt>
+          ) : null}
+          <Btn label="Open Offline Drive Card" trailing="arrow" onPress={() => openPass(plan.drives[0])} />
         </View>
       ) : null}
     </View>
@@ -108,13 +114,13 @@ function Row({ item, last, drive, onPass }: { item: PlanItem; last: boolean; dri
         {item.detail}
       </Txt>
       {item.warn ? (
-        <Txt size={12.500} weight="semibold" color={C.amberInk}>
+        <Txt size={13} weight="semibold" color={C.amberInk}>
           {item.warn}
         </Txt>
       ) : null}
       {drive ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
-          <Pill icon="check" label={drive.verified ? "Fee Free • Verified" : "Fee Free"} />
+          <Pill icon="check" label={drive.verifiedAt ? "Fee Free • Verified" : "Fee Free"} />
           {drive.gateCutoff ? <Pill tone="amber" label={`Gate Cutoff: ${time12(drive.gateCutoff)}`} /> : null}
         </View>
       ) : null}
@@ -127,7 +133,7 @@ function Row({ item, last, drive, onPass }: { item: PlanItem; last: boolean; dri
         {!last ? <View style={{ flex: 1, width: 3, minHeight: 18, backgroundColor: badgeColor(kind), opacity: 0.45, borderRadius: 2 }} /> : null}
       </View>
       {drive ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Gate pass for ${drive.company}`} onPress={() => onPass(drive)} style={{ flex: 1, backgroundColor: C.white, borderRadius: R.lg, padding: 12, marginBottom: 14, ...shadow }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Drive card for ${drive.company}`} onPress={() => onPass(drive)} style={{ flex: 1, backgroundColor: C.white, borderRadius: R.lg, padding: 12, marginBottom: 14, ...shadow }}>
           {body}
         </Pressable>
       ) : (

@@ -67,20 +67,22 @@ const ALIASES: Record<string, string> = {
   "gachibowly": "Gachibowli",
 };
 
-/** The known area a piece of text names, preferring the longest match. Null when none. */
+/** The known area a piece of text names. A real area name beats a landmark nickname ("Mindspace, Madhapur" is Madhapur); then the longest match wins. Null when none. */
 export function findArea(text: string): string | null {
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const t = ` ${norm(text)} `;
-  const names: [string, string][] = [
-    ...areaNames().map((n) => [n.toLowerCase(), n] as [string, string]),
-    ...Object.entries(activeCityKey() === "hyd" ? ALIASES : OTHER_ALIASES[activeCityKey() as "blr" | "chn" | "apc"]),
-  ];
-  let best: { name: string; len: number; at: number } | null = null;
-  for (const [needle, name] of names) {
-    const at = t.indexOf(` ${norm(needle)} `);
-    if (at !== -1 && (!best || needle.length > best.len || (needle.length === best.len && at < best.at))) best = { name, len: needle.length, at };
-  }
-  return best?.name ?? null;
+  const pick = (names: [string, string][]) => {
+    let best: { name: string; len: number; at: number } | null = null;
+    for (const [needle, name] of names) {
+      const at = t.indexOf(` ${norm(needle)} `);
+      if (at !== -1 && (!best || needle.length > best.len || (needle.length === best.len && at < best.at))) best = { name, len: needle.length, at };
+    }
+    return best?.name ?? null;
+  };
+  return (
+    pick(areaNames().map((n) => [n.toLowerCase(), n] as [string, string])) ??
+    pick(Object.entries(activeCityKey() === "hyd" ? ALIASES : OTHER_ALIASES[activeCityKey() as "blr" | "chn" | "apc"]))
+  );
 }
 
 /* ---------- Pocket budget ---------- */

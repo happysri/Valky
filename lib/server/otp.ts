@@ -16,6 +16,8 @@ export type OtpIssue = { ok: true; code: string } | { ok: false; reason: "wait";
 
 /** Makes a fresh 6-digit code for the number, replacing any earlier one. */
 export async function issueOtp(db: Db, phone: string, now = Date.now()): Promise<OtpIssue> {
+  // Numbers are not kept once their code is a day old: a number that never signed in leaves no trace.
+  await db.query("DELETE FROM otp_codes WHERE expires_at < now() - interval '1 day' AND sent_at < now() - interval '1 day'", []);
   const prev = (await db.query("SELECT expires_at, attempts, sent_count, window_start, sent_at, code_hash FROM otp_codes WHERE phone = $1", [phone])).rows[0] as Row | undefined;
   let count = 1;
   let windowStart = new Date(now);

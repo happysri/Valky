@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { AdminQueue, AdminSignIn } from "@/components/AdminQueue";
+import { AdminReports } from "@/components/AdminReports";
 import { SESSION_COOKIE, userFromToken } from "@/lib/server/auth";
 import { backendConfigured } from "@/lib/server/db";
 
@@ -18,5 +19,10 @@ export default async function Page() {
   const user = await userFromToken(token).catch(() => null);
   if (!user) return <AdminSignIn />;
   if (!user.isAdmin) notFound();
-  return <AdminQueue />;
+  return (
+    <>
+      <AdminReports />
+      <AdminQueue />
+    </>
+  );
 }

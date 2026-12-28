@@ -33,6 +33,8 @@ export type FeedDrive = {
   verifiedAt: string;
   /** Last entry time the admin confirmed, 24h HH:MM. */
   gateCutoff: string | null;
+  /** How the admin checked it (a key from lib/verify.ts). Missing on older copies kept on a phone. */
+  verifyMethod?: string | null;
 };
 
 export const NO_FEED: FeedDrive[] = [];
@@ -88,6 +90,7 @@ export function feedToWalkin(d: FeedDrive, today: Date): Walkin | null {
     reports: 0,
     verifiedAt: d.verifiedAt,
     ...(d.gateCutoff ? { gateCutoff: d.gateCutoff } : {}),
+    ...(d.verifyMethod ? { verifyMethod: d.verifyMethod } : {}),
     ...(d.community ? { communityAdded: true } : {}),
   };
 }

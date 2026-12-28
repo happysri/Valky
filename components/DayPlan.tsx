@@ -216,7 +216,7 @@ export function HomeHero() {
               <Link href={s.href} className="flex flex-col items-center gap-1.5 text-center">
                 <span className={`size-3 rounded-full ${s.done ? "bg-white" : "bg-[#9fb0ee]"}`} />
                 <span className="flex items-center text-[11px] font-medium leading-tight text-white/90">
-                  {t(s.label === "Gate Pass" ? "Pass" : s.label)}
+                  {t(s.label === "Drive Card" ? "Pass" : s.label)}
                   {i < 3 && (
                     <span aria-hidden="true" className="absolute right-0 translate-x-1/2 text-[9px] text-white/70">
                       →

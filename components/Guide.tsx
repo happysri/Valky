@@ -9,9 +9,9 @@ import { btnGhost, btnPrimary } from "./ui";
 /** The journey in four steps. Shown on first run and from the "?" in the top bar. */
 export const GUIDE_STEPS: { icon: IconName; title: string; body: string }[] = [
   { icon: "search", title: "Find or Paste Any Drive", body: "Browse zero-fee verified walk-ins or paste any WhatsApp/Telegram message." },
-  { icon: "route", title: "Plan Route & Save ₹100+", body: "Compare Metro vs. Auto fares, get exact Leave-By times & 400m surge-walk tips." },
+  { icon: "route", title: "Plan Route & Compare Fares", body: "Compare Metro vs. Auto fares, get a Leave-By time & short-walk tips to avoid surge. Fares are estimates." },
   { icon: "printer", title: "1-Click Print Pack & Resume Fix", body: "Fix missing role keywords & merge Resume + ID + Photo on-device for ₹2/page print shops." },
-  { icon: "ticket", title: "Offline Gate Pass & Live Alerts", body: "Access your Gate ID, checklist & 30-Sec intro pitch even with zero internet." },
+  { icon: "ticket", title: "Offline Drive Card & Live Alerts", body: "Access your Gate ID, checklist & 30-Sec intro pitch even with zero internet." },
 ];
 
 /** What a job board or a Telegram group does not do. */
@@ -19,7 +19,7 @@ export const WHY_POINTS: { icon: IconName; title: string; body: string }[] = [
   { icon: "shield", title: "Never Pay to Attend", body: "Screened for fake registration & consultancy fees." },
   { icon: "clock", title: "Exact Leave-By Time & Fare Saver", body: "Metro vs. Auto cost + 400m surge-avoidance walk tips." },
   { icon: "printer", title: "1-Click Gate Print Pack", body: "Merges Resume + ID + Photo offline on your phone + finds ₹2/page print shops." },
-  { icon: "wifiOff", title: "Works Offline at the Gate", body: "Offline Gate Pass & 30-Sec intro pitch when mobile signal drops." },
+  { icon: "wifiOff", title: "Works Offline at the Gate", body: "Offline Drive Card & 30-Sec intro pitch when mobile signal drops." },
 ];
 
 /** One step at a time, with dots, Back and Next. `onDone` fires from the last step's button. */
@@ -131,7 +131,7 @@ export function HelpSheets() {
   }, [open]);
   if (!open) return null;
   const close = () => helpSheet.set(null);
-  const title = open === "guide" ? "How Valky Gets You Selected" : "What Job Boards & Telegram Don't Give You";
+  const title = open === "guide" ? "How Valky Gets You There Prepared" : "What Job Boards & Telegram Don't Give You";
   return (
     <div role="dialog" aria-modal="true" aria-label={title} data-testid="help-sheet" className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-900/40 print:hidden sm:items-center" onClick={close}>
       <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-mist p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>

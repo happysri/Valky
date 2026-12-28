@@ -64,9 +64,9 @@ export function CooldownBadge() {
   );
 }
 
-/* ---------- Gate pass ---------- */
+/* ---------- Drive card ---------- */
 
-/** Saved gate passes live only in localStorage, so they open with no network at all. */
+/** Saved drive cards live only in localStorage, so they open with no network at all. */
 export function useGatePasses() {
   const [passes, setPasses] = useStored<Record<string, GatePass>>(KEYS.passes, NO_PASSES);
   const save = (w: Walkin) => setPasses((p) => ({ ...p, [w.id]: makeGatePass(w, new Date()) }));
@@ -88,7 +88,7 @@ export function GatePassModal({ pass, onClose, onRemove }: { pass: GatePass; onC
     ["Address", pass.venue],
   ];
   return (
-    <Modal title="Gate Pass" onClose={onClose}>
+    <Modal title="Drive Card" onClose={onClose}>
       <div className="rounded-xl border border-royal/20 bg-white p-4">
         <p className="text-lg font-bold leading-snug">{pass.company}</p>
         <p className="text-sm text-slate-600">{pass.role}</p>
@@ -118,7 +118,7 @@ export function GatePassModal({ pass, onClose, onRemove }: { pass: GatePass; onC
         Saved on this phone. Opens without internet.
       </p>
       <button type="button" onClick={onRemove} className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-slate-600 hover:text-red-600">
-        Remove this gate pass
+        Remove this drive card
       </button>
     </Modal>
   );
