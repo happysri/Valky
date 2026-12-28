@@ -68,7 +68,7 @@ export function WalkinCard({ w, origin }: { w: Walkin; origin: { lat: number; ln
       </Pressable>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         <VerifiedStamp w={w} />
-        <Pill tone="green" label="Fee Free" />
+        <Pill tone={w.verified ? "green" : "amber"} label={w.verified ? "Fee Free" : "No fee wording found"} />
         {mega ? <Pill tone="blue" label={mega} /> : null}
         {w.noBond ? <Pill tone="grey" label="No Bond" /> : null}
       </View>

@@ -11,6 +11,7 @@ import { basicReview, isResumeEmpty, splitList } from "@core/review";
 import type { Resume } from "@core/types";
 import { DocThumb, PrinterArt } from "@/art";
 import { useDay } from "@/data";
+import { mergePack, pickResumePdf, sharePdfBytes, type OwnPdf } from "@/ownpdf";
 import { packHtml, resumeHtml } from "@/resumehtml";
 import { useStore } from "@/store";
 import { C, R } from "@/theme";
@@ -231,10 +232,20 @@ function PackTab({ resume, onEdit }: { resume: Resume; onEdit: () => void }) {
   const day = useDay();
   // Held in memory only while this screen is open: the ID photo is never written to storage.
   const [picked, setPicked] = useState<{ id: string | null; photo: string | null }>({ id: null, photo: null });
+  // A resume the student already has as a PDF, used in place of the one typed here. Memory only.
+  const [own, setOwn] = useState<OwnPdf | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
-  const hasResume = !isResumeEmpty(resume);
-  const pages = (hasResume ? 1 : 0) + (picked.id ? 1 : 0) + (picked.photo ? 1 : 0);
+  const hasResume = own !== null || !isResumeEmpty(resume);
+  const pages = (own ? own.pages : hasResume ? 1 : 0) + (picked.id ? 1 : 0) + (picked.photo ? 1 : 0);
+
+  const pickOwn = async () => {
+    setNote(null);
+    const res = await pickResumePdf();
+    if (!res) return;
+    if ("error" in res) return setNote({ ok: false, text: res.error });
+    setOwn(res);
+  };
 
   const pick = async (slot: "id" | "photo") => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], base64: true, quality: 0.7 });
@@ -247,7 +258,8 @@ function PackTab({ resume, onEdit }: { resume: Resume; onEdit: () => void }) {
     setBusy(true);
     setNote(null);
     try {
-      await sharePdf(packHtml(resume, picked.id, picked.photo), "Gate Print Pack");
+      if (own) await sharePdfBytes(await mergePack(own, picked.id, picked.photo), "Valky_Print_Pack.pdf");
+      else await sharePdf(packHtml(resume, picked.id, picked.photo), "Gate Print Pack");
       setNote({ ok: true, text: `Pack ready: ${pages} ${pages === 1 ? "page" : "pages"}. Send it to the print shop from the share sheet.` });
     } catch {
       setNote({ ok: false, text: "Could not build the pack on this phone. Try smaller photos." });
@@ -263,7 +275,7 @@ function PackTab({ resume, onEdit }: { resume: Resume; onEdit: () => void }) {
 
   const fileName = (resume.name.trim().split(/\s+/)[0] || "My").replace(/[^A-Za-z0-9]/g, "") || "My";
   const slots = [
-    { key: "resume" as const, title: hasResume ? `1. ${fileName}_Resume_ATS.pdf` : "1. Resume", sub: hasResume ? "Resume" : "Add in the Edit tab", filled: hasResume, uri: null as string | null },
+    { key: "resume" as const, title: own ? `1. ${own.name}` : hasResume ? `1. ${fileName}_Resume_ATS.pdf` : "1. Resume", sub: own ? `Your own PDF • ${own.pages} ${own.pages === 1 ? "page" : "pages"}` : hasResume ? "Resume" : "Add in the Edit tab", filled: hasResume, uri: null as string | null },
     { key: "id" as const, title: picked.id ? "2. Photo_ID.jpg" : "2. Photo ID", sub: picked.id ? "Photo ID • tap to change" : "Tap to add", filled: Boolean(picked.id), uri: picked.id },
     { key: "photo" as const, title: picked.photo ? "3. Passport_Photo.jpg" : "3. Passport Photo", sub: picked.photo ? "2x Passport Photo" : "Tap to add", filled: Boolean(picked.photo), uri: picked.photo },
   ];
@@ -309,6 +321,11 @@ function PackTab({ resume, onEdit }: { resume: Resume; onEdit: () => void }) {
             </Pressable>
           ))}
         </View>
+        {own ? (
+          <Btn small kind="ghost" label="Use the resume typed in Valky instead" onPress={() => setOwn(null)} />
+        ) : (
+          <Btn small kind="ghost" icon="file" label="Use my own resume PDF" onPress={() => void pickOwn()} />
+        )}
         {note ? (
           <Txt size={13.500} weight="semibold" color={note.ok ? C.verifiedInk : C.red}>
             {note.text}

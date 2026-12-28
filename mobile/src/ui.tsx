@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
+import { translate } from "@core/translate";
+import { useLang, useStore } from "./store";
 import { C, R, shadow } from "./theme";
 
 /* ---------- Text ---------- */
@@ -10,9 +12,50 @@ import { C, R, shadow } from "./theme";
 type Weight = "regular" | "medium" | "semibold" | "bold" | "heavy";
 const WEIGHT: Record<Weight, TextStyle["fontWeight"]> = { regular: "400", medium: "500", semibold: "600", bold: "700", heavy: "800" };
 
+/** Set only for the translation audit build: logs interface text that has no Telugu yet. */
+const AUDIT = process.env.EXPO_PUBLIC_TE_AUDIT === "1";
+const audited = new Set<string>();
+
+/** Plain text children as one string; null when there is anything else inside (nested text, icons). */
+function plain(children: ReactNode): string | null {
+  if (typeof children === "string") return children;
+  if (typeof children === "number") return String(children);
+  if (!Array.isArray(children)) return null;
+  let out = "";
+  for (const c of children) {
+    if (typeof c === "string" || typeof c === "number") out += c;
+    else if (c !== null && c !== undefined && c !== false) return null;
+  }
+  return out;
+}
+
+/** Telugu for interface text when Telugu is chosen. Names, numbers and listing data come back unchanged. */
+export function useTe() {
+  const te = useLang() === "te";
+  return (text: string) => (te ? (translate(text) ?? text) : text);
+}
+
 /** All text in the app. Wraps by default: role titles and landmarks are never cut short. */
-export function Txt({ size = 15, weight = "regular", color = C.ink, style, ...rest }: TextProps & { size?: number; weight?: Weight; color?: string }) {
-  return <Text {...rest} style={[{ fontSize: size, lineHeight: Math.round(size * 1.38), fontWeight: WEIGHT[weight], color }, style]} />;
+export function Txt({ size = 15, weight = "regular", color = C.ink, style, children, ...rest }: TextProps & { size?: number; weight?: Weight; color?: string }) {
+  const te = useLang() === "te";
+  let shown = children;
+  if (te || AUDIT) {
+    const text = plain(children);
+    if (text !== null) {
+      const hit = translate(text);
+      if (te && hit !== null) shown = hit;
+      if (AUDIT && hit === null && /[A-Za-z]{2}/.test(text) && !audited.has(text)) {
+        audited.add(text);
+        console.log("TE_MISS " + JSON.stringify(text));
+      }
+    }
+  }
+  // Telugu letters stand taller and hang lower than Latin ones, so lines need more room.
+  return (
+    <Text {...rest} style={[{ fontSize: size, lineHeight: Math.round(size * (te ? 1.6 : 1.38)), fontWeight: WEIGHT[weight], color }, style]}>
+      {shown}
+    </Text>
+  );
 }
 
 /* ---------- Icons ---------- */
@@ -182,6 +225,23 @@ export function Pill({ label, tone = "green", icon }: { label: string; tone?: "g
       <Txt size={13} weight="semibold" color={t[1]}>
         {label}
       </Txt>
+    </View>
+  );
+}
+
+/** English or Telugu. Each name is written in its own language, so it is readable whichever is on. */
+export function LangSwitch() {
+  const { state, set } = useStore();
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel="Language" style={{ flexDirection: "row", gap: 8 }}>
+      {([["en", "English"], ["te", "తెలుగు"]] as const).map(([key, name]) => {
+        const on = state.lang === key;
+        return (
+          <Pressable key={key} accessibilityRole="radio" accessibilityLabel={name} accessibilityState={{ selected: on }} onPress={() => set({ lang: key })} style={[styles.chip, on && { backgroundColor: C.royal, borderColor: C.royal }]}>
+            <Text style={{ fontSize: 14, lineHeight: 22, fontWeight: "600", color: on ? "#fff" : C.ink }}>{name}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }

@@ -5,7 +5,7 @@ import { hasServer } from "@/api";
 import { GradArt } from "@/art";
 import { FlowScreen, TextLink } from "@/flow";
 import { C, R } from "@/theme";
-import { Btn, Icon, LogoFull, Txt, type IconName } from "@/ui";
+import { Btn, Icon, LangSwitch, LogoFull, Txt, type IconName } from "@/ui";
 
 const POINTS: { icon: IconName; title: string; body: string }[] = [
   { icon: "shield", title: "Zero-fee, checked drives", body: "Walk-ins screened for registration and consultancy fees." },
@@ -26,8 +26,9 @@ export default function Welcome() {
         </>
       }
     >
-      <View style={{ alignItems: "center" }}>
+      <View style={{ alignItems: "center", gap: 10 }}>
         <LogoFull size={168} />
+        <LangSwitch />
       </View>
 
       <LinearGradient colors={["#3b5bdb", "#5f5fe0"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: R.xl, padding: 18, flexDirection: "row", alignItems: "flex-end", overflow: "hidden" }}>

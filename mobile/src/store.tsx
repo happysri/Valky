@@ -4,6 +4,7 @@ import type { ExternalDrive } from "@core/external";
 import type { FeedDrive } from "@core/feed";
 import { EMPTY_RESUME } from "@core/review";
 import type { GatePass, Resume } from "@core/types";
+import type { Application } from "./tracker";
 
 /** Everything the app remembers, kept on the phone. */
 export type Stored = {
@@ -26,6 +27,8 @@ export type Stored = {
   reported: Record<string, string>;
   /** Ring 15 minutes before the leave-by time. */
   alerts: boolean;
+  /** Drives the student marked as attended, with the result. */
+  applied: Application[];
   resume: Resume;
   passes: GatePass[];
   /** Ticked items, by drive card id. */
@@ -48,6 +51,7 @@ export const DEFAULTS: Stored = {
   held: [],
   reported: {},
   alerts: true,
+  applied: [],
   resume: EMPTY_RESUME,
   passes: [],
   ticks: {},
@@ -105,4 +109,9 @@ export function useStore() {
   const ctx = useContext(StoreContext);
   if (!ctx) throw new Error("useStore needs <StoreProvider>");
   return ctx;
+}
+
+/** The chosen language. English outside the provider, so shared components never fail. */
+export function useLang(): Stored["lang"] {
+  return useContext(StoreContext)?.state.lang ?? "en";
 }

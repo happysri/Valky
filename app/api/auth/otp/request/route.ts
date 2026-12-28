@@ -6,13 +6,19 @@ import { OTP_RESEND_SEC, OTP_TTL_SEC, issueOtp, otpTestMode, sendOtpSms, smsConf
 
 export const runtime = "nodejs";
 
+/**
+ * Codes per network address per hour. A hostel or PG shares one address, so this is set for a
+ * whole building signing in on the same morning; each mobile number has its own, tighter cap.
+ */
+const PER_ADDRESS = Math.max(20, Number(process.env.OTP_MAX_PER_ADDRESS_PER_HOUR) || 150);
+
 const Body = z.object({ phone: z.string().trim().max(20) });
 
 /** Sends a 6-digit sign-in code to an Indian mobile number. The answer is the same whether or not the number has an account. */
 export async function POST(request: Request) {
   if (!backendConfigured()) return fail(503, "not_configured", "Accounts are not connected on this server yet.");
   if (!sameOrigin(request)) return fail(403, "forbidden", "Cross-site request blocked.");
-  if (rateLimited(request, "otp-request", 20)) return fail(429, "rate_limited", "Too many attempts. Please try again later.");
+  if (rateLimited(request, "otp-request", PER_ADDRESS)) return fail(429, "rate_limited", "Too many attempts. Please try again later.");
   if (!smsConfigured() && !otpTestMode()) return fail(503, "sms_not_configured", "Sign-in by code is not set up on this server yet.");
 
   const body = Body.safeParse(await readJson(request));

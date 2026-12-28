@@ -10,7 +10,7 @@ const STEPS: { icon: IconName; title: string; body: string }[] = [
   { icon: "search", title: "Find or Paste Any Drive", body: "Browse zero-fee verified walk-ins or paste any WhatsApp/Telegram message." },
   { icon: "route", title: "Plan Route & Compare Fares", body: "Compare Metro vs. Auto fares, get a Leave-By time & short-walk tips to avoid surge. Fares are estimates." },
   { icon: "file", title: "1-Click Print Pack & Resume Fix", body: "Fix missing role keywords & merge Resume + ID + Photo on-device for ₹2/page print shops." },
-  { icon: "ticket", title: "Offline Drive Card & Live Alerts", body: "Access your Gate ID, checklist & 30-Sec intro pitch even with zero internet." },
+  { icon: "ticket", title: "Offline Drive Card & Live Alerts", body: "Open your drive reference, checklist & 30-sec intro pitch even with zero internet." },
 ];
 
 /** Step 4: how Valky works, in four cards, then into the app. */

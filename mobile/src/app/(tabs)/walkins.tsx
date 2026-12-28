@@ -6,9 +6,10 @@ import { useWalkins } from "@/data";
 import { Empty, WalkinCard } from "@/parts";
 import { useStore } from "@/store";
 import { C } from "@/theme";
-import { Chip, Icon, TabScreen, Txt, styles } from "@/ui";
+import { Chip, Icon, TabScreen, Txt, styles, useTe } from "@/ui";
 
 export default function Walkins() {
+  const te = useTe();
   const { state } = useStore();
   const walkins = useWalkins();
   const [query, setQuery] = useState("");
@@ -38,7 +39,7 @@ export default function Walkins() {
           </View>
           <View style={[styles.input, { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 0 }]}>
             <Icon name="search" size={18} color={C.mute} />
-            <TextInput accessibilityLabel="Search walk-ins" value={query} onChangeText={setQuery} placeholder="Search company, role or skill" placeholderTextColor={C.mute} style={{ flex: 1, fontSize: 15, color: C.ink, minHeight: 46 }} />
+            <TextInput accessibilityLabel="Search walk-ins" value={query} onChangeText={setQuery} placeholder={te("Search company, role or skill")} placeholderTextColor={C.mute} style={{ flex: 1, fontSize: 15, color: C.ink, minHeight: 46 }} />
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             <Chip label="All days" active={when === "all"} onPress={() => setWhen("all")} />

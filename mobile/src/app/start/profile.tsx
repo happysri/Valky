@@ -8,10 +8,11 @@ import { api } from "@/api";
 import { FlowScreen, FlowTitle, TextLink } from "@/flow";
 import { useStore } from "@/store";
 import { C } from "@/theme";
-import { Btn, Chip, Pill, Txt, styles } from "@/ui";
+import { Btn, Chip, Pill, Txt, styles, useTe } from "@/ui";
 
 /** Step 3: three details that make fares, drive picks and the drive card personal. All can be changed later in Profile. */
 export default function Setup() {
+  const te = useTe();
   const router = useRouter();
   const { state, set } = useStore();
   const [name, setName] = useState(state.name);
@@ -61,7 +62,7 @@ export default function Setup() {
           maxLength={60}
           autoCapitalize="words"
           autoComplete="name"
-          placeholder="As on your resume"
+          placeholder={te("As on your resume")}
           placeholderTextColor={C.mute}
           style={styles.input}
         />

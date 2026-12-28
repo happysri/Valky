@@ -11,8 +11,9 @@ import { LEAVE_WARNING_MIN } from "@/alerts";
 import { useDay } from "@/data";
 import { Empty } from "@/parts";
 import { useStore } from "@/store";
+import { outcome, record } from "@/tracker";
 import { C, R, shadow } from "@/theme";
-import { Btn, Icon, Pill, Txt } from "@/ui";
+import { Btn, Card, Icon, Pill, Txt } from "@/ui";
 
 export default function MyDay() {
   const router = useRouter();
@@ -76,6 +77,25 @@ export default function MyDay() {
             {plan.items.map((it, i) => (
               <Row key={`${it.kind}-${it.min}-${i}`} item={it} last={i === plan.items.length - 1} drive={it.kind === "report" ? plan.drives.find((d) => d.id === it.walkinId) : undefined} onPass={openPass} />
             ))}
+            {day.mode === "saved" ? (
+              <Card style={{ gap: 10, marginBottom: 4 }}>
+                <Txt size={15} weight="bold">
+                  After the drive
+                </Txt>
+                {plan.drives.map((d) => {
+                  const done = state.applied.find((a) => a.id === d.id);
+                  return (
+                    <View key={d.id} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                      <Txt size={14} weight="semibold" style={{ flex: 1 }}>
+                        {d.company}
+                      </Txt>
+                      {done ? <Pill tone={outcome(done.status).tone} icon="check" label={outcome(done.status).label} /> : <Btn small kind="ghost" label="Mark Attended" onPress={() => set({ applied: record(state.applied, d, "attended") })} />}
+                    </View>
+                  );
+                })}
+                <Btn small kind="ghost" label="My Applications" trailing="arrow" onPress={() => router.push("/tracker")} />
+              </Card>
+            ) : null}
             {!state.home ? (
               <Txt size={13} color={C.body} style={{ marginTop: 4 }}>
                 Set your PG or hostel area in Profile to get an exact leave-by time and fare.

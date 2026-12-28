@@ -12,7 +12,7 @@ const TABS: { path: string; title: string; icon: IconName }[] = [
 ];
 
 /** Tools opened from a tab keep that tab lit, so the bar is on every screen. */
-const PARENT: Record<string, string> = { paste: "/", refer: "/", resume: "/", nearby: "/", route: "/plan", walkin: "/walkins", gatepass: "/plan" };
+const PARENT: Record<string, string> = { paste: "/", refer: "/", resume: "/", nearby: "/", route: "/plan", walkin: "/walkins", gatepass: "/plan", tracker: "/plan" };
 
 function TabBar() {
   const router = useRouter();
@@ -40,7 +40,7 @@ function TabBar() {
 export default function TabLayout() {
   return (
     <Tabs backBehavior="history" tabBar={() => <TabBar />} screenOptions={{ headerShown: false }}>
-      {["index", "walkins", "plan", "profile", "paste", "refer", "resume", "route", "gatepass", "nearby", "walkin/[id]"].map((name) => (
+      {["index", "walkins", "plan", "profile", "paste", "refer", "resume", "route", "gatepass", "nearby", "tracker", "walkin/[id]"].map((name) => (
         <Tabs.Screen key={name} name={name} />
       ))}
     </Tabs>

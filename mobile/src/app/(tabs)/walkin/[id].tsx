@@ -29,6 +29,7 @@ export default function WalkinDetail() {
     );
   }
   const saved = state.saved.includes(w.id);
+  const pasted = state.external.find((x) => x.id === w.id);
   const origin = state.home ? areaPoint(state.home) : null;
   const km = origin ? roadKm(origin, w) : null;
   const metro = nearestMetro(w);
@@ -65,11 +66,20 @@ export default function WalkinDetail() {
         </View>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           <VerifiedStamp w={w} />
-          <Pill label="Fee Free" />
+          <Pill label={w.verified ? "Fee Free" : "No fee wording found"} tone={w.verified ? "green" : "amber"} />
           {w.cab ? <Pill tone="blue" label="2-Way Cab" /> : null}
           {w.noBond ? <Pill tone="grey" label="No Bond" /> : null}
         </View>
       </Card>
+
+      {pasted ? (
+        <Card tone="amber" style={{ flexDirection: "row", gap: 10 }}>
+          <Icon name="warn" color={C.amberInk} />
+          <Txt size={13.5} color={C.body} style={{ flex: 1 }}>
+            {`Source: a post you pasted on ${new Date(pasted.addedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}. Valky has not checked it. Confirm with the company before you travel.`}
+          </Txt>
+        </Card>
+      ) : null}
 
       {km !== null ? (
         <Card style={{ gap: 8 }}>

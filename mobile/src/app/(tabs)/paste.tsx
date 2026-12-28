@@ -10,7 +10,7 @@ import { PasteArt } from "@/art";
 import { api, hasServer } from "@/api";
 import { useStore } from "@/store";
 import { C, R } from "@/theme";
-import { Btn, Card, Chip, DataNote, Icon, Screen, SectionTitle, Txt, styles } from "@/ui";
+import { Btn, Card, Chip, DataNote, Icon, Screen, SectionTitle, Txt, styles, useTe } from "@/ui";
 
 type Form = { company: string; role: string; date: string; start: string; end: string; near: string; landmark: string; skills: string; days: number; roleType: ExternalDrive["roleType"] };
 type Analyzed = { item: Extracted; fee: boolean; isWalkin: boolean; source: "gemini" | "basic"; cached?: boolean; limit?: { reached?: boolean } | null };
@@ -19,6 +19,7 @@ type Poster = { type: "image/jpeg" | "image/png" | "image/webp"; data: string; n
 const addHours = (hhmm: string, h: number) => `${String(Math.min(23, Number(hhmm.slice(0, 2)) + h)).padStart(2, "0")}:${hhmm.slice(3)}`;
 
 export default function PasteDrive() {
+  const te = useTe();
   const router = useRouter();
   const { state, set } = useStore();
   const [text, setText] = useState("");
@@ -180,7 +181,7 @@ export default function PasteDrive() {
             value={text}
             onChangeText={setText}
             multiline
-            placeholder={"Paste the full message here, with the company, role, date, time and venue."}
+            placeholder={te("Paste the full message here, with the company, role, date, time and venue.")}
             placeholderTextColor={C.mute}
             style={[styles.input, { minHeight: 110, textAlignVertical: "top" }]}
           />

@@ -8,11 +8,12 @@ import { displayIdentity } from "@core/identity";
 import { api, hasServer } from "@/api";
 import { useStore, type Stored } from "@/store";
 import { C } from "@/theme";
-import { Btn, Card, Chip, Icon, Pill, SectionTitle, TabScreen, Txt, styles } from "@/ui";
+import { Btn, Card, Chip, Icon, Pill, SectionTitle, TabScreen, Txt, styles, LangSwitch, useTe } from "@/ui";
 
 type Me = { user: { email: string; name: string | null; isAdmin: boolean }; credits: number };
 
 export default function Profile() {
+  const te = useTe();
   const { state, set, reset } = useStore();
   const router = useRouter();
   const [allAreas, setAllAreas] = useState(false);
@@ -58,7 +59,7 @@ export default function Profile() {
         <Txt size={13} weight="semibold" color={C.body}>
           Your name
         </Txt>
-        <TextInput accessibilityLabel="Your name" value={state.name} onChangeText={(v) => set({ name: v })} placeholder="As on your resume" placeholderTextColor={C.mute} style={styles.input} />
+        <TextInput accessibilityLabel="Your name" value={state.name} onChangeText={(v) => set({ name: v })} placeholder={te("As on your resume")} placeholderTextColor={C.mute} style={styles.input} />
         <Txt size={13} weight="semibold" color={C.body}>
           My PG / hostel area{state.home ? `: ${state.home}` : ""}
         </Txt>
@@ -127,6 +128,16 @@ export default function Profile() {
         </Card>
       )}
 
+      <Btn kind="ghost" icon="calendar" label="My Applications" trailing="arrow" onPress={() => router.push("/tracker")} />
+
+      <SectionTitle>Language</SectionTitle>
+      <Card style={{ gap: 8 }}>
+        <LangSwitch />
+        <Txt size={13} color={C.body}>
+          Company names, roles and venues stay as the company wrote them.
+        </Txt>
+      </Card>
+
       <SectionTitle>Alerts</SectionTitle>
       <Card style={{ gap: 8 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -181,6 +192,7 @@ export default function Profile() {
 const toUser = (me: Me): NonNullable<Stored["user"]> => ({ email: me.user.email, name: me.user.name, credits: me.credits, admin: me.user.isAdmin });
 
 function SignIn({ onDone, name }: { onDone: (u: NonNullable<Stored["user"]>) => void; name: string }) {
+  const te = useTe();
   const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -211,7 +223,7 @@ function SignIn({ onDone, name }: { onDone: (u: NonNullable<Stored["user"]>) => 
         <Chip label="Create account" active={mode === "up"} onPress={() => setMode("up")} />
       </View>
       <TextInput accessibilityLabel="Email or mobile number" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="98765 43210 or you@example.com" placeholderTextColor={C.mute} style={styles.input} />
-      <TextInput accessibilityLabel="Password" value={password} onChangeText={setPassword} secureTextEntry placeholder="Password (8 or more characters)" placeholderTextColor={C.mute} style={styles.input} />
+      <TextInput accessibilityLabel="Password" value={password} onChangeText={setPassword} secureTextEntry placeholder={te("Password (8 or more characters)")} placeholderTextColor={C.mute} style={styles.input} />
       {mode === "up" ? (
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: consent }} onPress={() => setConsent(!consent)} style={{ flexDirection: "row", gap: 10 }}>
           <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: consent ? C.royal : "#cbd5e1", backgroundColor: consent ? C.royal : C.white, alignItems: "center", justifyContent: "center" }}>
